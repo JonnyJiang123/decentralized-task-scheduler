@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>任务调度管理系统</title>
+  <!-- 引入Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <!-- 引入Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  
+  <!-- 自定义Tailwind配置 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#1677ff',
+            success: '#52c41a',
+            warning: '#faad14',
+            error: '#f5222d',
+            info: '#1890ff',
+            dark: '#1f2937',
+            light: '#f9fafb'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      }
+    }
+  </script>
+  
+  <!-- 自定义工具类 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .transition-all-300 {
+        transition: all 0.3s ease;
+      }
+      .card-shadow {
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+      .btn-hover {
+        @apply hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 font-sans text-dark">
+  <!-- 顶部导航 -->
+  <header class="bg-white shadow-sm fixed top-0 left-0 right-0 z-50">
+    <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <i class="fa fa-clock-o text-primary text-2xl"></i>
+        <h1 class="text-xl font-bold text-primary">任务调度管理系统</h1>
+      </div>
+      <div class="flex items-center space-x-4">
+        <button id="themeToggle" class="p-2 rounded-full hover:bg-gray-100 transition-colors">
+          <i class="fa fa-moon-o text-gray-600"></i>
+        </button>
+        <div class="relative" id="userMenu">
+          <button class="flex items-center space-x-2 p-1 rounded-full hover:bg-gray-100 transition-colors">
+            <img src="https://picsum.photos/id/1005/200/200" alt="用户头像" class="w-8 h-8 rounded-full object-cover">
+            <span class="hidden md:inline text-sm font-medium">管理员</span>
+            <i class="fa fa-caret-down text-xs text-gray-500"></i>
+          </button>
+          <div class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-10 hidden" id="userDropdown">
+            <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">个人资料</a>
+            <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">系统设置</a>
+            <div class="border-t border-gray-100 my-1"></div>
+            <a href="#" class="block px-4 py-2 text-sm text-red-600 hover:bg-gray-100">退出登录</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主体内容 -->
+  <div class="flex pt-16 min-h-screen">
+    <!-- 侧边菜单 -->
+    <aside class="fixed top-16 left-0 bottom-0 w-64 bg-white shadow-sm border-r border-gray-200 z-40 transform transition-transform duration-300 ease-in-out" id="sidebar">
+      <nav class="py-4 px-2 h-full flex flex-col">
+        <div class="px-4 pb-4 mb-2 border-b border-gray-100">
+          <p class="text-xs text-gray-500 font-medium uppercase tracking-wider">主导航</p>
+        </div>
+        <ul class="space-y-1 flex-grow">
+          <li>
+            <a href="#dashboard" id="dashboardLink" class="flex items-center px-4 py-3 text-sm font-medium rounded-md bg-primary/10 text-primary group transition-all-300">
+              <i class="fa fa-tachometer w-5 h-5 mr-3 text-primary"></i>
+              <span>控制面板</span>
+            </a>
+          </li>
+          <li>
+            <a href="#tasks" id="tasksLink" class="flex items-center px-4 py-3 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100 group transition-all-300">
+              <i class="fa fa-tasks w-5 h-5 mr-3 text-gray-500 group-hover:text-primary transition-colors"></i>
+              <span>任务管理</span>
+            </a>
+          </li>
+          <li>
+            <a href="#workers" id="workersLink" class="flex items-center px-4 py-3 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100 group transition-all-300">
+              <i class="fa fa-server w-5 h-5 mr-3 text-gray-500 group-hover:text-primary transition-colors"></i>
+              <span>集群状态</span>
+            </a>
+          </li>
+          <li>
+            <a href="#logs" id="logsLink" class="flex items-center px-4 py-3 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100 group transition-all-300">
+              <i class="fa fa-history w-5 h-5 mr-3 text-gray-500 group-hover:text-primary transition-colors"></i>
+              <span>执行日志</span>
+            </a>
+          </li>
+        </ul>
+        
+        <div class="px-4 pt-4 mt-2 border-t border-gray-100">
+          <p class="text-xs text-gray-500 font-medium uppercase tracking-wider">系统管理</p>
+        </div>
+        <ul class="space-y-1 mt-2">
+          <li>
+            <a href="#settings" class="flex items-center px-4 py-3 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100 group transition-all-300">
+              <i class="fa fa-cog w-5 h-5 mr-3 text-gray-500 group-hover:text-primary transition-colors"></i>
+              <span>系统设置</span>
+            </a>
+          </li>
+          <li>
+            <a href="#help" class="flex items-center px-4 py-3 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100 group transition-all-300">
+              <i class="fa fa-question-circle w-5 h-5 mr-3 text-gray-500 group-hover:text-primary transition-colors"></i>
+              <span>帮助中心</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </aside>
+
+    <!-- 主内容区 -->
+    <main class="flex-1 ml-64 p-6 transition-all duration-300 ease-in-out" id="mainContent">
+      <!-- 控制面板页面 -->
+      <div id="dashboardPage" class="page-content">
+        <!-- 页面头部 -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+          <div>
+            <h2 class="text-2xl font-bold text-gray-800">控制面板</h2>
+            <p class="text-gray-500 mt-1">欢迎使用任务调度管理系统</p>
+          </div>
+          <div class="mt-4 md:mt-0 flex space-x-3">
+            <button id="refreshBtn" class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary btn-hover">
+              <i class="fa fa-refresh mr-2"></i>
+              刷新
+            </button>
+            <button id="createTaskBtn" class="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary btn-hover">
+              <i class="fa fa-plus mr-2"></i>
+              创建任务
+            </button>
+          </div>
+        </div>
+
+        <!-- 概览卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+          <!-- 任务总数 -->
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100 transform hover:-translate-y-1 transition-all duration-300">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-500">任务总数</p>
+                <h3 class="text-2xl font-bold text-gray-900 mt-1" id="totalTasks">0</h3>
+              </div>
+              <div class="p-3 bg-blue-100 rounded-lg">
+                <i class="fa fa-tasks text-primary text-xl"></i>
+              </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm">
+              <span class="text-green-500 flex items-center"><i class="fa fa-arrow-up mr-1"></i>12%</span>
+              <span class="text-gray-500 ml-2">较昨日</span>
+            </div>
+          </div>
+
+          <!-- 运行中任务 -->
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100 transform hover:-translate-y-1 transition-all duration-300">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-500">运行中任务</p>
+                <h3 class="text-2xl font-bold text-gray-900 mt-1" id="activeTasks">0</h3>
+              </div>
+              <div class="p-3 bg-green-100 rounded-lg">
+                <i class="fa fa-play-circle text-success text-xl"></i>
+              </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm">
+              <span class="text-green-500 flex items-center"><i class="fa fa-arrow-up mr-1"></i>8%</span>
+              <span class="text-gray-500 ml-2">较昨日</span>
+            </div>
+          </div>
+
+          <!-- 暂停任务 -->
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100 transform hover:-translate-y-1 transition-all duration-300">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-500">暂停任务</p>
+                <h3 class="text-2xl font-bold text-gray-900 mt-1" id="pausedTasks">0</h3>
+              </div>
+              <div class="p-3 bg-yellow-100 rounded-lg">
+                <i class="fa fa-pause-circle text-warning text-xl"></i>
+              </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm">
+              <span class="text-red-500 flex items-center"><i class="fa fa-arrow-down mr-1"></i>5%</span>
+              <span class="text-gray-500 ml-2">较昨日</span>
+            </div>
+          </div>
+
+          <!-- 工作节点 -->
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100 transform hover:-translate-y-1 transition-all duration-300">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-500">工作节点</p>
+                <h3 class="text-2xl font-bold text-gray-900 mt-1" id="workerCount">0</h3>
+              </div>
+              <div class="p-3 bg-purple-100 rounded-lg">
+                <i class="fa fa-server text-purple-600 text-xl"></i>
+              </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm">
+              <span class="text-green-500 flex items-center"><i class="fa fa-arrow-up mr-1"></i>3</span>
+              <span class="text-gray-500 ml-2">新增节点</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 图表区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <!-- 任务执行趋势 -->
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100 lg:col-span-2">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-lg font-semibold text-gray-900">任务执行趋势</h3>
+              <div class="relative">
+                <select class="form-select text-sm border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                  <option>最近7天</option>
+                  <option>最近30天</option>
+                  <option>最近90天</option>
+                </select>
+              </div>
+            </div>
+            <div class="h-80">
+              <canvas id="executionTrendChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 任务类型分布 -->
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">任务类型分布</h3>
+            <div class="h-80">
+              <canvas id="taskTypeChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 任务管理页面 -->
+      <div id="tasksPage" class="page-content hidden">
+        <!-- 页面头部 -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+          <div>
+            <h2 class="text-2xl font-bold text-gray-800">任务管理</h2>
+            <p class="text-gray-500 mt-1">管理和查看所有调度任务</p>
+          </div>
+          <div class="mt-4 md:mt-0 flex space-x-3">
+            <button id="refreshTasksBtn" class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary btn-hover">
+              <i class="fa fa-refresh mr-2"></i>
+              刷新
+            </button>
+            <button id="createTaskModalBtn" class="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary btn-hover">
+              <i class="fa fa-plus mr-2"></i>
+              创建任务
+            </button>
+          </div>
+        </div>
+
+        <!-- 任务列表 -->
+        <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100 mb-6">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+            <h3 class="text-lg font-semibold text-gray-900">任务列表</h3>
+            <div class="mt-4 md:mt-0 flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+              <div class="relative">
+                <input type="text" id="taskSearchInput" placeholder="搜索任务..." class="pl-9 pr-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary w-full sm:w-64">
+                <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+              </div>
+              <select id="taskStatusFilter" class="form-select text-sm border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+                <option value="">全部状态</option>
+                <option value="active">运行中</option>
+                <option value="paused">已暂停</option>
+                <option value="pending">新建</option>
+                <option value="completed">执行完成</option>
+                <option value="failed">执行失败</option>
+              </select>
+            </div>
+          </div>
+          
+          <!-- 任务表格 -->
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">任务名称</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">URL</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">类型</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">下次执行</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white divide-y divide-gray-200" id="taskTableBody">
+                <!-- 表格内容由JavaScript动态填充 -->
+                <tr class="text-center">
+                  <td colspan="6" class="px-6 py-10 text-gray-500">
+                    <i class="fa fa-spinner fa-spin mr-2"></i> 加载中...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          
+          <!-- 分页 -->
+          <div class="flex items-center justify-between mt-6">
+            <div id="paginationInfo" class="text-sm text-gray-700">
+              显示 <span class="font-medium">1</span> 到 <span class="font-medium">10</span> 条，共 <span class="font-medium">0</span> 条
+            </div>
+            <nav id="paginationControls" class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+              <button id="prevPageBtn" class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                <span class="sr-only">上一页</span>
+                <i class="fa fa-chevron-left"></i>
+              </button>
+              <button id="page1Btn" class="z-10 bg-primary text-white relative inline-flex items-center px-4 py-2 border border-primary text-sm font-medium">
+                1
+              </button>
+              <button id="nextPageBtn" class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50">
+                <span class="sr-only">下一页</span>
+                <i class="fa fa-chevron-right"></i>
+              </button>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <!-- 集群状态页面 -->
+      <div id="workersPage" class="page-content hidden">
+        <!-- 页面头部 -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+          <div>
+            <h2 class="text-2xl font-bold text-gray-800">集群状态</h2>
+            <p class="text-gray-500 mt-1">查看集群中正在运行的调度实例</p>
+          </div>
+          <div class="mt-4 md:mt-0">
+            <button id="refreshClusterBtn" class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary btn-hover">
+              <i class="fa fa-refresh mr-2"></i>
+              刷新
+            </button>
+          </div>
+        </div>
+
+        <!-- 集群概览 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-500">运行中节点</p>
+                <h3 class="text-2xl font-bold text-gray-900 mt-1" id="runningNodesCount">0</h3>
+              </div>
+              <div class="p-3 bg-green-100 rounded-lg">
+                <i class="fa fa-server text-success text-xl"></i>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-500">待分配任务</p>
+                <h3 class="text-2xl font-bold text-gray-900 mt-1" id="pendingTasksCount">0</h3>
+              </div>
+              <div class="p-3 bg-blue-100 rounded-lg">
+                <i class="fa fa-clock-o text-primary text-xl"></i>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-gray-500">集群负载</p>
+                <h3 class="text-2xl font-bold text-gray-900 mt-1" id="clusterLoad">0%</h3>
+              </div>
+              <div class="p-3 bg-yellow-100 rounded-lg">
+                <i class="fa fa-tachometer text-warning text-xl"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 工作节点列表 -->
+        <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100 mb-6">
+          <h3 class="text-lg font-semibold text-gray-900 mb-6">节点信息</h3>
+          
+          <div id="workerNodesList" class="space-y-6">
+            <!-- 节点信息卡片由JavaScript动态填充 -->
+            <div class="text-center py-10 text-gray-500">
+              <i class="fa fa-spinner fa-spin mr-2"></i> 加载节点信息中...
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 执行日志页面 -->
+      <div id="logsPage" class="page-content hidden">
+        <!-- 页面头部 -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+          <div>
+            <h2 class="text-2xl font-bold text-gray-800">执行日志</h2>
+            <p class="text-gray-500 mt-1">查看所有任务的执行日志</p>
+          </div>
+          <div class="mt-4 md:mt-0 flex space-x-3">
+            <div class="relative">
+              <input type="text" id="logSearchInput" placeholder="搜索日志..." class="pl-9 pr-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary w-full md:w-64">
+              <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+            </div>
+            <select id="logLevelFilter" class="form-select text-sm border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary">
+              <option value="">全部级别</option>
+              <option value="info">信息</option>
+              <option value="success">成功</option>
+              <option value="warning">警告</option>
+              <option value="error">错误</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 日志列表 -->
+        <div class="bg-white rounded-xl p-6 shadow-sm card-shadow border border-gray-100 mb-6">
+          <div class="overflow-y-auto max-h-[600px]" id="logsContainer">
+            <!-- 日志内容由JavaScript动态填充 -->
+            <div class="text-center py-10 text-gray-500">
+              <i class="fa fa-spinner fa-spin mr-2"></i> 加载日志中...
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 创建/编辑任务模态框 -->
+  <div class="fixed inset-0 z-50 overflow-y-auto hidden" id="taskModal">
+    <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+      <!-- 背景遮罩 -->
+      <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+        <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+      </div>
+      
+      <!-- 模态框内容 -->
+      <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+      <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+          <div class="sm:flex sm:items-start">
+            <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
+              <h3 class="text-lg leading-6 font-medium text-gray-900" id="modalTitle">创建任务</h3>
+              <div class="mt-4 space-y-4">
+                <!-- 任务表单 -->
+                <form id="taskForm">
+                  <input type="hidden" id="taskId">
+                  
+                  <div class="mb-4">
+                    <label for="taskName" class="block text-sm font-medium text-gray-700 mb-1">任务名称 <span class="text-red-500">*</span></label>
+                    <input type="text" id="taskName" name="taskName" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="请输入任务名称" required>
+                  </div>
+                  
+                  <div class="mb-4">
+                    <label for="taskUrl" class="block text-sm font-medium text-gray-700 mb-1">执行URL <span class="text-red-500">*</span></label>
+                    <input type="url" id="taskUrl" name="taskUrl" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="https://example.com/api" required>
+                  </div>
+                  
+                  <div class="mb-4">
+                    <label for="taskType" class="block text-sm font-medium text-gray-700 mb-1">任务类型 <span class="text-red-500">*</span></label>
+                    <select id="taskType" name="taskType" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" required>
+                      <option value="once">一次性</option>
+                      <option value="delayed">延迟执行</option>
+                      <option value="periodic">周期执行</option>
+                      <option value="cron">Cron表达式</option>
+                    </select>
+                  </div>
+                  
+                  <div class="mb-4" id="cronExpressionContainer">
+                    <label for="cronExpression" class="block text-sm font-medium text-gray-700 mb-1">Cron表达式</label>
+                    <input type="text" id="cronExpression" name="cronExpression" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="0 * * * *">
+                    <p class="text-xs text-gray-500 mt-1">格式: 分 时 日 月 周 (例如: 0 * * * * 表示每小时整点执行)</p>
+                  </div>
+                  
+                  <div class="mb-4" id="intervalContainer">
+                    <label for="interval" class="block text-sm font-medium text-gray-700 mb-1">执行间隔 (毫秒)</label>
+                    <input type="number" id="interval" name="interval" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="300000">
+                  </div>
+                  
+                  <div class="mb-4" id="delayContainer">
+                    <label for="delay" class="block text-sm font-medium text-gray-700 mb-1">延迟时间 (毫秒)</label>
+                    <input type="number" id="delay" name="delay" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="60000">
+                  </div>
+                  
+                  <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">请求参数</label>
+                    <div id="paramsContainer">
+                      <div class="flex items-center mb-2 param-row">
+                        <input type="text" placeholder="参数名" class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                        <input type="text" placeholder="参数值" class="flex-1 px-3 py-2 border-t border-b border-gray-300 shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                        <button type="button" class="remove-param-btn bg-gray-100 hover:bg-gray-200 px-3 py-2 border border-l-0 border-gray-300 rounded-r-md transition-colors">
+                          <i class="fa fa-minus text-gray-600"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <button type="button" id="addParamBtn" class="mt-2 text-sm text-primary hover:text-primary/80">
+                      <i class="fa fa-plus-circle mr-1"></i> 添加参数
+                    </button>
+                  </div>
+                  
+                  <div class="mb-4">
+                    <label for="taskTimeout" class="block text-sm font-medium text-gray-700 mb-1">超时时间 (毫秒)</label>
+                    <input type="number" id="taskTimeout" name="taskTimeout" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="30000" value="30000">
+                  </div>
+                  
+                  <div class="mb-4">
+                    <label for="retryCount" class="block text-sm font-medium text-gray-700 mb-1">重试次数</label>
+                    <input type="number" id="retryCount" name="retryCount" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="3" value="3">
+                  </div>
+                  
+                  <div class="mb-4">
+                    <label for="retryInterval" class="block text-sm font-medium text-gray-700 mb-1">重试间隔 (毫秒)</label>
+                    <input type="number" id="retryInterval" name="retryInterval" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="1000" value="1000">
+                  </div>
+                  
+                  <div class="mb-4">
+                    <label for="taskDescription" class="block text-sm font-medium text-gray-700 mb-1">任务描述</label>
+                    <textarea id="taskDescription" name="taskDescription" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" placeholder="请输入任务描述"></textarea>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+          <button type="button" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-primary text-base font-medium text-white hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary sm:ml-3 sm:w-auto sm:text-sm btn-hover" id="saveTaskBtn">
+            保存
+          </button>
+          <button type="button" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm btn-hover" id="cancelTaskBtn">
+            取消
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 脚本 -->
+  <script>
+    // 全局变量
+    const API_BASE_URL = '/api';
+    let isDarkMode = false;
+    
+    // 当前活动页面
+    let currentPage = 'dashboard';
+    
+    // 任务分页相关变量
+    let currentPageIndex = 1;
+    let pageSize = 10;
+    let totalTasks = 0;
+    let currentFilterStatus = '';
+
+    // DOM元素
+    const taskModal = document.getElementById('taskModal');
+    const createTaskBtn = document.getElementById('createTaskBtn');
+    const cancelTaskBtn = document.getElementById('cancelTaskBtn');
+    const saveTaskBtn = document.getElementById('saveTaskBtn');
+    const taskType = document.getElementById('taskType');
+    const cronExpressionContainer = document.getElementById('cronExpressionContainer');
+    const intervalContainer = document.getElementById('intervalContainer');
+    const delayContainer = document.getElementById('delayContainer');
+    const addParamBtn = document.getElementById('addParamBtn');
+    const paramsContainer = document.getElementById('paramsContainer');
+    const themeToggle = document.getElementById('themeToggle');
+    const userMenu = document.getElementById('userMenu');
+    const userDropdown = document.getElementById('userDropdown');
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('mainContent');
+    const refreshBtn = document.getElementById('refreshBtn');
+    
+    // 页面相关DOM元素
+    const dashboardLink = document.getElementById('dashboardLink');
+    const tasksLink = document.getElementById('tasksLink');
+    const workersLink = document.getElementById('workersLink');
+    const logsLink = document.getElementById('logsLink');
+    
+    const dashboardPage = document.getElementById('dashboardPage');
+    const tasksPage = document.getElementById('tasksPage');
+    const workersPage = document.getElementById('workersPage');
+    const logsPage = document.getElementById('logsPage');
+    
+    // 任务页面相关DOM元素
+    const taskSearchInput = document.getElementById('taskSearchInput');
+    const taskStatusFilter = document.getElementById('taskStatusFilter');
+    const refreshTasksBtn = document.getElementById('refreshTasksBtn');
+    const createTaskModalBtn = document.getElementById('createTaskModalBtn');
+    const prevPageBtn = document.getElementById('prevPageBtn');
+    const nextPageBtn = document.getElementById('nextPageBtn');
+    const page1Btn = document.getElementById('page1Btn');
+
+    // 初始化页面
+    document.addEventListener('DOMContentLoaded', async () => {
+      // 初始化事件监听
+      initEventListeners();
+      
+      // 设置初始页面激活状态
+      dashboardLink.classList.add('bg-primary/10', 'text-primary');
+      
+      // 加载数据
+      try {
+        await loadDashboardData();
+        await loadTasks();
+      } catch (error) {
+        console.log('API不可用，使用模拟数据');
+        loadMockData();
+      }
+      
+      // 初始化图表
+      initCharts();
+    });
+    
+    // 加载模拟数据
+    function loadMockData() {
+      // 模拟控制面板数据
+      document.getElementById('totalTasks').textContent = '12';
+      document.getElementById('activeTasks').textContent = '8';
+      document.getElementById('pausedTasks').textContent = '4';
+      document.getElementById('workerCount').textContent = '3';
+      
+      // 模拟任务列表数据
+      const taskTableBody = document.getElementById('taskTableBody');
+      taskTableBody.innerHTML = `
+        <tr class="hover:bg-gray-50 transition-colors">
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="flex items-center">
+              <div class="ml-4">
+                <div class="text-sm font-medium text-gray-900">数据备份任务</div>
+                <div class="text-xs text-gray-500">ID: task_001</div>
+              </div>
+            </div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm text-gray-900 truncate max-w-xs" title="http://api.example.com/backup">http://api.example.com/backup</div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
+              Cron表达式
+            </span>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+              运行中
+            </span>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+            ${new Date(Date.now() + 86400000).toLocaleString('zh-CN')}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+            <div class="flex space-x-2">
+              <button class="text-primary hover:text-primary/80 transition-colors" title="编辑">
+                <i class="fa fa-pencil"></i>
+              </button>
+              <button class="text-yellow-500 hover:text-yellow-600 transition-colors" title="暂停">
+                <i class="fa fa-pause"></i>
+              </button>
+              <button class="text-blue-500 hover:text-blue-600 transition-colors" title="立即执行">
+                <i class="fa fa-bolt"></i>
+              </button>
+              <button class="text-red-500 hover:text-red-600 transition-colors" title="删除">
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+        <tr class="hover:bg-gray-50 transition-colors">
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="flex items-center">
+              <div class="ml-4">
+                <div class="text-sm font-medium text-gray-900">日志清理任务</div>
+                <div class="text-xs text-gray-500">ID: task_002</div>
+              </div>
+            </div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm text-gray-900 truncate max-w-xs" title="http://api.example.com/clean-logs">http://api.example.com/clean-logs</div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+              周期执行
+            </span>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
+              已暂停
+            </span>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+            -
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+            <div class="flex space-x-2">
+              <button class="text-primary hover:text-primary/80 transition-colors" title="编辑">
+                <i class="fa fa-pencil"></i>
+              </button>
+              <button class="text-green-500 hover:text-green-600 transition-colors" title="恢复">
+                <i class="fa fa-play"></i>
+              </button>
+              <button class="text-blue-500 hover:text-blue-600 transition-colors" title="立即执行">
+                <i class="fa fa-bolt"></i>
+              </button>
+              <button class="text-red-500 hover:text-red-600 transition-colors" title="删除">
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+      
+      // 更新分页信息
+      const paginationInfo = document.querySelector('.text-sm.text-gray-700');
+      if (paginationInfo) {
+        paginationInfo.innerHTML = `显示 <span class="font-medium">1</span> 到 <span class="font-medium">2</span> 条，共 <span class="font-medium">12</span> 条`;
+      }
+    }
+
+    // 初始化事件监听
+    function initEventListeners() {
+      // 确保DOM元素存在再添加事件监听器
+      if (createTaskBtn) {
+        createTaskBtn.addEventListener('click', () => {
+          openTaskModal('create');
+        });
+      }
+      
+      if (cancelTaskBtn) {
+        cancelTaskBtn.addEventListener('click', () => {
+          closeTaskModal();
+        });
+      }
+      
+      if (saveTaskBtn) {
+        saveTaskBtn.addEventListener('click', async () => {
+          await saveTask();
+        });
+      }
+      
+      if (taskType) {
+        taskType.addEventListener('change', updateTaskTypeFields);
+      }
+      
+      if (addParamBtn) {
+        addParamBtn.addEventListener('click', addParamRow);
+      }
+      
+      if (themeToggle) {
+        themeToggle.addEventListener('click', toggleTheme);
+      }
+      
+      if (userMenu) {
+        userMenu.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (userDropdown) {
+            userDropdown.classList.toggle('hidden');
+          }
+        });
+      }
+      
+      // 点击其他地方关闭用户菜单
+      document.addEventListener('click', () => {
+        if (userDropdown) {
+          userDropdown.classList.add('hidden');
+        }
+      });
+      
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', async () => {
+          const icon = refreshBtn.querySelector('i');
+          if (icon) {
+            icon.classList.add('fa-spin');
+          }
+          await loadDashboardData();
+          await loadTasks();
+          if (icon) {
+            icon.classList.remove('fa-spin');
+          }
+        });
+      }
+      
+      // 页面导航事件
+      if (dashboardLink) {
+        dashboardLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          switchPage('dashboard');
+        });
+      }
+      
+      if (tasksLink) {
+        tasksLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          switchPage('tasks');
+        });
+      }
+      
+      if (workersLink) {
+        workersLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          switchPage('workers');
+        });
+      }
+      
+      if (logsLink) {
+        logsLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          switchPage('logs');
+        });
+      }
+      
+      // 任务页面事件监听
+      if (taskSearchInput) {
+        taskSearchInput.addEventListener('input', debounce(loadTasks, 300));
+      }
+      
+      if (taskStatusFilter) {
+        taskStatusFilter.addEventListener('change', () => {
+          currentFilterStatus = taskStatusFilter.value;
+          currentPageIndex = 1;
+          loadTasks();
+        });
+      }
+      
+      if (refreshTasksBtn) {
+        refreshTasksBtn.addEventListener('click', async () => {
+          const icon = refreshTasksBtn.querySelector('i');
+          if (icon) {
+            icon.classList.add('fa-spin');
+          }
+          await loadTasks();
+          if (icon) {
+            icon.classList.remove('fa-spin');
+          }
+        });
+      }
+      
+      if (createTaskModalBtn) {
+        createTaskModalBtn.addEventListener('click', () => {
+          openTaskModal('create');
+        });
+      }
+      
+      // 分页按钮事件
+      if (prevPageBtn) {
+        prevPageBtn.addEventListener('click', () => {
+          if (currentPageIndex > 1) {
+            currentPageIndex--;
+            loadTasks();
+          }
+        });
+      }
+      
+      if (nextPageBtn) {
+        nextPageBtn.addEventListener('click', () => {
+          if (currentPageIndex * pageSize < totalTasks) {
+            currentPageIndex++;
+            loadTasks();
+          }
+        });
+      }
+      
+      if (page1Btn) {
+        page1Btn.addEventListener('click', () => {
+          currentPageIndex = 1;
+          loadTasks();
+        });
+      }
+    }
+    
+    // 防抖函数
+    function debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    }
+    
+    // 切换页面
+    function switchPage(page) {
+      if (currentPage === page) return;
+      
+      // 隐藏所有页面
+      dashboardPage.classList.add('hidden');
+      tasksPage.classList.add('hidden');
+      workersPage.classList.add('hidden');
+      logsPage.classList.add('hidden');
+      
+      // 移除所有导航链接的激活状态
+      dashboardLink.classList.remove('bg-primary/10', 'text-primary');
+      tasksLink.classList.remove('bg-primary/10', 'text-primary');
+      workersLink.classList.remove('bg-primary/10', 'text-primary');
+      logsLink.classList.remove('bg-primary/10', 'text-primary');
+      
+      // 显示选中的页面并添加激活状态
+      if (page === 'dashboard') {
+        dashboardPage.classList.remove('hidden');
+        dashboardLink.classList.add('bg-primary/10', 'text-primary');
+        loadDashboardData();
+      } else if (page === 'tasks') {
+        tasksPage.classList.remove('hidden');
+        tasksLink.classList.add('bg-primary/10', 'text-primary');
+        loadTasks();
+      } else if (page === 'workers') {
+        workersPage.classList.remove('hidden');
+        workersLink.classList.add('bg-primary/10', 'text-primary');
+        loadClusterStatus();
+      } else if (page === 'logs') {
+        logsPage.classList.remove('hidden');
+        logsLink.classList.add('bg-primary/10', 'text-primary');
+        loadExecutionLogs();
+      }
+      
+      currentPage = page;
+    }
+    
+    // 加载集群状态
+    async function loadClusterStatus() {
+      const clusterStatusContainer = document.getElementById('clusterStatusContainer');
+      
+      try {
+        clusterStatusContainer.innerHTML = `
+          <div class="text-center py-10">
+            <i class="fa fa-spinner fa-spin mr-2"></i> 加载中...
+          </div>
+        `;
+        
+        const response = await fetch(`${API_BASE_URL}/cluster/stats`);
+        const clusterStats = await response.json();
+        
+        // 获取工作节点列表
+        const workersResponse = await fetch(`${API_BASE_URL}/cluster/workers`);
+        const workers = await workersResponse.json();
+        
+        // 更新集群概览
+        document.getElementById('totalWorkers').textContent = workers.length;
+        document.getElementById('healthyWorkers').textContent = clusterStats.healthyWorkers;
+        document.getElementById('unhealthyWorkers').textContent = workers.length - clusterStats.healthyWorkers;
+        
+        // 渲染工作节点列表
+        renderClusterNodes(workers);
+      } catch (error) {
+        console.log('加载集群状态失败，使用模拟数据:', error);
+        // 使用模拟数据
+        document.getElementById('totalWorkers').textContent = '3';
+        document.getElementById('healthyWorkers').textContent = '2';
+        document.getElementById('unhealthyWorkers').textContent = '1';
+        
+        const mockWorkers = [
+          { id: 'worker_001', status: 'healthy', ip: '192.168.1.101', cpuUsage: '35%', memoryUsage: '60%', lastHeartbeat: new Date().toISOString() },
+          { id: 'worker_002', status: 'healthy', ip: '192.168.1.102', cpuUsage: '28%', memoryUsage: '55%', lastHeartbeat: new Date().toISOString() },
+          { id: 'worker_003', status: 'unhealthy', ip: '192.168.1.103', cpuUsage: '95%', memoryUsage: '90%', lastHeartbeat: new Date(Date.now() - 300000).toISOString() }
+        ];
+        
+        renderClusterNodes(mockWorkers);
+      }
+    }
+    
+    // 渲染集群节点列表
+    function renderClusterNodes(workers) {
+      const clusterStatusContainer = document.getElementById('clusterStatusContainer');
+      
+      if (workers.length === 0) {
+        clusterStatusContainer.innerHTML = `
+          <div class="text-center py-10 text-gray-500">
+            <i class="fa fa-info-circle mr-2"></i> 暂无工作节点
+          </div>
+        `;
+      } else {
+        clusterStatusContainer.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">节点ID</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IP地址</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">CPU使用率</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">内存使用率</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">最后心跳</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white divide-y divide-gray-200">
+                ${workers.map(worker => `
+                  <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${worker.id}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${worker.status === 'healthy' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                        ${worker.status === 'healthy' ? '健康' : '异常'}
+                      </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${worker.ip || '-'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${worker.cpuUsage || '0%'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${worker.memoryUsage || '0%'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${worker.lastHeartbeat ? new Date(worker.lastHeartbeat).toLocaleString('zh-CN') : '-'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+    
+    // 加载执行日志
+    async function loadExecutionLogs() {
+      const logsContainer = document.getElementById('logsContainer');
+      
+      try {
+        logsContainer.innerHTML = `
+          <div class="text-center py-10">
+            <i class="fa fa-spinner fa-spin mr-2"></i> 加载中...
+          </div>
+        `;
+        
+        const response = await fetch(`${API_BASE_URL}/executions`);
+        const executions = await response.json();
+        
+        renderExecutionLogs(logsContainer, executions);
+      } catch (error) {
+        console.log('加载执行日志失败，使用模拟数据:', error);
+        
+        // 使用模拟数据
+        const mockExecutions = [
+          {
+            id: 'exec_001',
+            taskName: '数据备份任务',
+            status: 'success',
+            startTime: new Date(Date.now() - 3600000).toISOString(),
+            endTime: new Date(Date.now() - 3587500).toISOString(),
+            duration: 12500
+          },
+          {
+            id: 'exec_002', 
+            taskName: '日志清理任务',
+            status: 'failed',
+            startTime: new Date(Date.now() - 7200000).toISOString(),
+            endTime: new Date(Date.now() - 7191100).toISOString(),
+            duration: 8900
+          },
+          {
+            id: 'exec_003',
+            taskName: '数据同步任务',
+            status: 'success',
+            startTime: new Date(Date.now() - 172800000).toISOString(),
+            endTime: new Date(Date.now() - 172777300).toISOString(),
+            duration: 22700
+          },
+          {
+            id: 'exec_004',
+            taskName: '系统检查任务',
+            status: 'success',
+            startTime: new Date(Date.now() - 86400000).toISOString(),
+            endTime: new Date(Date.now() - 86395200).toISOString(),
+            duration: 4800
+          },
+          {
+            id: 'exec_005',
+            taskName: '数据库维护',
+            status: 'success',
+            startTime: new Date(Date.now() - 259200000).toISOString(),
+            endTime: new Date(Date.now() - 259180500).toISOString(),
+            duration: 19500
+          }
+        ];
+        
+        renderExecutionLogs(logsContainer, mockExecutions);
+      }
+    }
+    
+    // 渲染执行日志
+    function renderExecutionLogs(container, executions) {
+      if (executions.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-gray-500">
+            <i class="fa fa-info-circle mr-2"></i> 暂无执行日志
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">任务名称</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">执行状态</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">开始时间</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">结束时间</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">耗时</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white divide-y divide-gray-200">
+                ${executions.map(execution => `
+                  <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${execution.taskName || 'undefined'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${execution.success ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                        ${execution.success ? '成功' : '失败'}
+                      </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${execution.startTime ? new Date(execution.startTime).toLocaleString('zh-CN') : '-'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${execution.endTime ? new Date(execution.endTime).toLocaleString('zh-CN') : '-'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${execution.duration ? `${execution.duration}ms` : '-'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <button onclick="viewExecutionDetails('${execution.taskId}_${execution.startTime}')" class="text-primary hover:text-primary/80 transition-colors" title="查看详情">
+                        <i class="fa fa-eye"></i>
+                      </button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+    
+    // 查看执行详情
+    async function viewExecutionDetails(executionId) {
+      try {
+        // 由于执行记录没有独立ID，我们需要从列表中找到对应的记录
+        // 从API重新获取执行记录列表
+        const response = await fetch(`${API_BASE_URL}/executions`);
+        const executions = await response.json();
+        
+        // executionId格式为 taskId_startTime
+        const [taskId, startTime] = executionId.split('_');
+        const execution = executions.find(e => 
+          e.taskId === taskId && e.startTime === parseInt(startTime)
+        );
+        
+        if (!execution) {
+          showNotification('未找到执行记录', 'error');
+          return;
+        }
+        
+        showExecutionDetailsModal(execution);
+      } catch (error) {
+        console.log('加载执行详情失败:', error);
+        showNotification('加载执行详情失败', 'error');
+      }
+    }
+    
+    // 显示执行详情模态框
+    function showExecutionDetailsModal(execution) {
+      // 创建模态框显示详情
+      const detailsModal = document.createElement('div');
+      detailsModal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+      detailsModal.innerHTML = `
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[80vh] overflow-hidden">
+          <div class="p-6 border-b">
+            <h3 class="text-lg font-medium text-gray-900">执行详情</h3>
+            <button onclick="this.closest('.fixed').remove()" class="absolute top-6 right-6 text-gray-400 hover:text-gray-600">
+              <i class="fa fa-times"></i>
+            </button>
+          </div>
+          <div class="p-6 overflow-y-auto max-h-[calc(80vh-120px)]">
+            <div class="mb-4">
+              <p class="text-sm font-medium text-gray-500 mb-1">任务名称</p>
+              <p class="text-sm text-gray-900">${execution.taskName || 'undefined'}</p>
+            </div>
+            <div class="mb-4">
+              <p class="text-sm font-medium text-gray-500 mb-1">任务ID</p>
+              <p class="text-sm text-gray-900">${execution.taskId}</p>
+            </div>
+            <div class="mb-4">
+              <p class="text-sm font-medium text-gray-500 mb-1">执行状态</p>
+              <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${execution.success ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                ${execution.success ? '成功' : '失败'}
+              </span>
+            </div>
+            <div class="mb-4">
+              <p class="text-sm font-medium text-gray-500 mb-1">开始时间</p>
+              <p class="text-sm text-gray-900">${execution.startTime ? new Date(execution.startTime).toLocaleString('zh-CN') : '-'}</p>
+            </div>
+            <div class="mb-4">
+              <p class="text-sm font-medium text-gray-500 mb-1">结束时间</p>
+              <p class="text-sm text-gray-900">${execution.endTime ? new Date(execution.endTime).toLocaleString('zh-CN') : '-'}</p>
+            </div>
+            <div class="mb-4">
+              <p class="text-sm font-medium text-gray-500 mb-1">耗时</p>
+              <p class="text-sm text-gray-900">${execution.duration ? `${execution.duration}ms` : '-'}</p>
+            </div>
+            <div class="mb-4">
+              <p class="text-sm font-medium text-gray-500 mb-1">工作节点</p>
+              <p class="text-sm text-gray-900">${execution.workerId || '-'}</p>
+            </div>
+            ${execution.response ? `
+            <div class="mb-4">
+              <p class="text-sm font-medium text-gray-500 mb-1">响应内容</p>
+              <pre class="bg-gray-50 p-3 rounded-md text-xs text-gray-800 overflow-x-auto whitespace-pre-wrap">${execution.response}</pre>
+            </div>
+            ` : ''}
+            ${execution.error ? `
+            <div class="mb-4">
+              <p class="text-sm font-medium text-red-600 mb-1">错误信息</p>
+              <pre class="bg-red-50 p-3 rounded-md text-xs text-red-800 overflow-x-auto whitespace-pre-wrap">${execution.error}</pre>
+            </div>
+            ` : ''}
+          </div>
+          <div class="p-4 border-t bg-gray-50 flex justify-end">
+            <button onclick="this.closest('.fixed').remove()" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition-colors">
+              关闭
+            </button>
+          </div>
+        </div>
+      `;
+      
+      document.body.appendChild(detailsModal);
+    }
+
+    // 更新任务类型相关字段显示
+    function updateTaskTypeFields() {
+      const type = taskType.value;
+      
+      // 隐藏所有特殊字段
+      cronExpressionContainer.classList.add('hidden');
+      intervalContainer.classList.add('hidden');
+      delayContainer.classList.add('hidden');
+      
+      // 根据任务类型显示对应字段
+      if (type === 'cron') {
+        cronExpressionContainer.classList.remove('hidden');
+      } else if (type === 'periodic') {
+        intervalContainer.classList.remove('hidden');
+      } else if (type === 'delayed') {
+        delayContainer.classList.remove('hidden');
+      }
+    }
+
+    // 添加参数行
+    function addParamRow() {
+      const row = document.createElement('div');
+      row.className = 'flex items-center mb-2 param-row';
+      row.innerHTML = `
+        <input type="text" placeholder="参数名" class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        <input type="text" placeholder="参数值" class="flex-1 px-3 py-2 border-t border-b border-gray-300 shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        <button type="button" class="remove-param-btn bg-gray-100 hover:bg-gray-200 px-3 py-2 border border-l-0 border-gray-300 rounded-r-md transition-colors">
+          <i class="fa fa-minus text-gray-600"></i>
+        </button>
+      `;
+      
+      // 添加删除事件
+      const removeBtn = row.querySelector('.remove-param-btn');
+      if (removeBtn) {
+        removeBtn.addEventListener('click', () => {
+          // 确保至少保留一个参数行
+          if (paramsContainer.querySelectorAll('.param-row').length > 1) {
+            row.remove();
+          } else {
+            // 如果是最后一个参数行，清空输入框
+            const inputs = row.querySelectorAll('input');
+            inputs.forEach(input => input.value = '');
+          }
+        });
+      }
+      
+      paramsContainer.appendChild(row);
+    }
+
+    // 打开任务模态框
+    function openTaskModal(mode, taskData = null) {
+      const modalTitle = document.getElementById('modalTitle');
+      const taskForm = document.getElementById('taskForm');
+      const taskIdInput = document.getElementById('taskId');
+      
+      // 重置表单
+      taskForm.reset();
+      taskIdInput.value = '';
+      
+      // 清空参数容器，保留一个空的参数行
+      paramsContainer.innerHTML = `
+        <div class="flex items-center mb-2 param-row">
+          <input type="text" placeholder="参数名" class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+          <input type="text" placeholder="参数值" class="flex-1 px-3 py-2 border-t border-b border-gray-300 shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+          <button type="button" class="remove-param-btn bg-gray-100 hover:bg-gray-200 px-3 py-2 border border-l-0 border-gray-300 rounded-r-md transition-colors">
+            <i class="fa fa-minus text-gray-600"></i>
+          </button>
+        </div>
+      `;
+      
+      // 为新添加的参数行绑定事件
+      const firstRemoveBtn = paramsContainer.querySelector('.remove-param-btn');
+      if (firstRemoveBtn) {
+        firstRemoveBtn.addEventListener('click', function() {
+          // 确保至少保留一个参数行
+          if (paramsContainer.querySelectorAll('.param-row').length > 1) {
+            this.closest('.param-row').remove();
+          } else {
+            // 如果是最后一个参数行，清空输入框
+            const inputs = this.closest('.param-row').querySelectorAll('input');
+            inputs.forEach(input => input.value = '');
+          }
+        });
+      }
+      
+      if (mode === 'create') {
+        modalTitle.textContent = '创建任务';
+        // 设置默认值
+        document.getElementById('taskTimeout').value = 30000;
+        document.getElementById('retryCount').value = 3;
+        document.getElementById('retryInterval').value = 1000;
+      } else {
+        modalTitle.textContent = '编辑任务';
+        
+        // 填充任务数据
+        if (taskData) {
+          taskIdInput.value = taskData.id || '';
+          document.getElementById('taskName').value = taskData.name || '';
+          document.getElementById('taskUrl').value = taskData.url || '';
+          taskType.value = taskData.type || 'once';
+          document.getElementById('cronExpression').value = taskData.cronExpression || '';
+          document.getElementById('interval').value = taskData.interval || '';
+          document.getElementById('delay').value = taskData.delay || '';
+          document.getElementById('taskTimeout').value = taskData.timeout || 30000;
+          document.getElementById('retryCount').value = taskData.retryCount || 3;
+          document.getElementById('retryInterval').value = taskData.retryInterval || 1000;
+          document.getElementById('taskDescription').value = taskData.description || '';
+          
+          // 填充参数
+          if (taskData.params && Object.keys(taskData.params).length > 0) {
+            // 清空参数容器
+            paramsContainer.innerHTML = '';
+            
+            let firstRow = true;
+            for (const [key, value] of Object.entries(taskData.params)) {
+              const row = document.createElement('div');
+              row.className = 'flex items-center mb-2 param-row';
+              row.innerHTML = `
+                <input type="text" placeholder="参数名" class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary" value="${key}">
+                <input type="text" placeholder="参数值" class="flex-1 px-3 py-2 border-t border-b border-gray-300 shadow-sm focus:outline-none focus:ring-primary focus:border-primary" value="${value}">
+                <button type="button" class="remove-param-btn bg-gray-100 hover:bg-gray-200 px-3 py-2 border border-l-0 border-gray-300 rounded-r-md transition-colors">
+                  <i class="fa fa-minus text-gray-600"></i>
+                </button>
+              `;
+              
+              // 添加删除事件
+              const removeBtn = row.querySelector('.remove-param-btn');
+              if (removeBtn) {
+                removeBtn.addEventListener('click', function() {
+                  // 确保至少保留一个参数行
+                  if (paramsContainer.querySelectorAll('.param-row').length > 1) {
+                    this.closest('.param-row').remove();
+                  } else {
+                    // 如果是最后一个参数行，清空输入框
+                    const inputs = this.closest('.param-row').querySelectorAll('input');
+                    inputs.forEach(input => input.value = '');
+                  }
+                });
+              }
+              
+              paramsContainer.appendChild(row);
+              firstRow = false;
+            }
+          } else {
+            // 如果没有参数，确保有一个空的参数行
+            const row = paramsContainer.querySelector('.param-row');
+            if (row) {
+              const inputs = row.querySelectorAll('input');
+              inputs.forEach(input => input.value = '');
+            }
+          }
+        }
+      }
+      
+      // 更新任务类型字段显示
+      updateTaskTypeFields();
+      
+      // 显示模态框
+      taskModal.classList.remove('hidden');
+      
+      // 阻止背景滚动
+      document.body.style.overflow = 'hidden';
+    }
+
+    // 关闭任务模态框
+    function closeTaskModal() {
+      taskModal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // 保存任务
+    async function saveTask() {
+      const taskId = document.getElementById('taskId').value;
+      const name = document.getElementById('taskName').value;
+      const url = document.getElementById('taskUrl').value;
+      const type = document.getElementById('taskType').value;
+      const cronExpression = document.getElementById('cronExpression').value;
+      const interval = document.getElementById('interval').value;
+      const delay = document.getElementById('delay').value;
+      const timeout = document.getElementById('taskTimeout').value;
+      const retryCount = document.getElementById('retryCount').value;
+      const retryInterval = document.getElementById('retryInterval').value;
+      const description = document.getElementById('taskDescription').value;
+      
+      // 验证必填项
+      if (!name || !url) {
+        alert('请填写任务名称和执行URL');
+        return;
+      }
+      
+      // 收集参数
+      const params = {};
+      const paramRows = document.querySelectorAll('.param-row');
+      paramRows.forEach(row => {
+        const keyInput = row.querySelector('input:first-child');
+        const valueInput = row.querySelector('input:nth-child(2)');
+        if (keyInput && valueInput) {
+          const key = keyInput.value.trim();
+          const value = valueInput.value.trim();
+          if (key) {
+            params[key] = value;
+          }
+        }
+      });
+      
+      // 构建任务数据
+      const taskData = {
+        name,
+        url,
+        type,
+        timeout: timeout ? parseInt(timeout) : 30000,
+        retryCount: retryCount ? parseInt(retryCount) : 3,
+        retryInterval: retryInterval ? parseInt(retryInterval) : 1000,
+        description: description || ''
+      };
+      
+      // 根据任务类型添加特定字段
+      if (type === 'cron' && cronExpression) {
+        taskData.cronExpression = cronExpression;
+      } else if (type === 'periodic' && interval) {
+        taskData.interval = parseInt(interval);
+      } else if (type === 'delayed' && delay) {
+        taskData.delay = parseInt(delay);
+      }
+      
+      // 只有当参数不为空时才添加到任务数据中
+      if (Object.keys(params).length > 0) {
+        taskData.params = params;
+      }
+      
+      try {
+        let response;
+        if (taskId) {
+          // 更新任务
+          response = await fetch(`${API_BASE_URL}/tasks/${taskId}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(taskData)
+          });
+        } else {
+          // 创建任务
+          response = await fetch(`${API_BASE_URL}/tasks`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(taskData)
+          });
+        }
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          let errorMessage = '保存任务失败';
+          try {
+            const errorData = JSON.parse(errorText);
+            errorMessage = errorData.error || errorMessage;
+          } catch (e) {
+            errorMessage = errorText || errorMessage;
+          }
+          throw new Error(errorMessage);
+        }
+        
+        // 关闭模态框并刷新任务列表
+        closeTaskModal();
+        await loadTasks();
+        await loadDashboardData();
+        
+        // 显示成功提示
+        showNotification(taskId ? '任务更新成功' : '任务创建成功', 'success');
+      } catch (error) {
+        console.error('保存任务失败:', error);
+        showNotification(`保存任务失败: ${error.message}`, 'error');
+      }
+    }
+
+    // 加载控制面板数据
+    async function loadDashboardData() {
+      try {
+        // 获取任务统计数据
+        const tasksResponse = await fetch(`${API_BASE_URL}/tasks`);
+        const result = await tasksResponse.json();
+        // 确保获取到的是数组，即使data字段为空数组
+        const tasks = Array.isArray(result.data) ? result.data : [];
+        
+        const totalTasks = tasks.length;
+        const activeTasks = tasks.filter(task => task.status === 'active').length;
+        const pausedTasks = tasks.filter(task => task.status === 'paused').length;
+        
+        // 更新统计卡片
+        document.getElementById('totalTasks').textContent = totalTasks;
+        document.getElementById('activeTasks').textContent = activeTasks;
+        document.getElementById('pausedTasks').textContent = pausedTasks;
+        
+        // 获取工作节点数据
+        const clusterStatsResponse = await fetch(`${API_BASE_URL}/cluster/stats`);
+        const clusterStats = await clusterStatsResponse.json();
+        
+        document.getElementById('workerCount').textContent = clusterStats.healthyWorkers;
+      } catch (error) {
+        console.error('加载控制面板数据失败:', error);
+        showNotification('加载数据失败，请稍后重试', 'error');
+      }
+    }
+
+    // 加载任务列表（支持分页和筛选）
+    async function loadTasks() {
+      const taskTableBody = document.getElementById('taskTableBody');
+      
+      try {
+        // 显示加载状态
+        taskTableBody.innerHTML = `
+          <tr class="text-center">
+            <td colspan="6" class="px-6 py-10 text-gray-500">
+              <i class="fa fa-spinner fa-spin mr-2"></i> 加载中...
+            </td>
+          </tr>
+        `;
+        
+        // 构建查询参数
+        const queryParams = new URLSearchParams();
+        queryParams.append('page', currentPageIndex);
+        queryParams.append('size', pageSize);
+        
+        // 添加状态筛选参数
+        if (currentFilterStatus) {
+          queryParams.append('status', currentFilterStatus);
+        }
+        
+        // 添加搜索参数
+        const searchKeyword = taskSearchInput.value.trim();
+        if (searchKeyword) {
+          queryParams.append('search', searchKeyword);
+        }
+        
+        const response = await fetch(`${API_BASE_URL}/tasks?${queryParams.toString()}`);
+        const result = await response.json();
+        // 确保获取到的是数组，即使data字段为空数组
+        const tasks = Array.isArray(result.data) ? result.data : [];
+        totalTasks = result.total || tasks.length;
+        
+        if (tasks.length === 0) {
+          taskTableBody.innerHTML = `
+            <tr class="text-center">
+              <td colspan="6" class="px-6 py-10 text-gray-500">
+                <i class="fa fa-info-circle mr-2"></i> 暂无任务数据
+              </td>
+            </tr>
+          `;
+          updatePaginationInfo();
+          return;
+        }
+        
+        // 生成任务表格内容
+        taskTableBody.innerHTML = tasks.map(task => `
+          <tr class="hover:bg-gray-50 transition-colors">
+            <td class="px-6 py-4 whitespace-nowrap">
+              <div class="flex items-center">
+                <div class="ml-4">
+                  <div class="text-sm font-medium text-gray-900">${task.name}</div>
+                  <div class="text-xs text-gray-500">ID: ${task.id}</div>
+                </div>
+              </div>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+              <div class="text-sm text-gray-900 truncate max-w-xs" title="${task.url}">${task.url}</div>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+              <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
+                ${getTaskTypeLabel(task.type)}
+              </span>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+              <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${task.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">
+                ${task.status === 'active' ? '运行中' : '已暂停'}
+              </span>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+              ${task.nextRunAt ? new Date(task.nextRunAt).toLocaleString('zh-CN') : '-'}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+              <div class="flex space-x-2">
+                <button onclick="editTask('${task.id}')" class="text-primary hover:text-primary/80 transition-colors" title="编辑">
+                  <i class="fa fa-pencil"></i>
+                </button>
+                ${task.status === 'active' ? (
+                  `<button onclick="pauseTask('${task.id}')" class="text-yellow-500 hover:text-yellow-600 transition-colors" title="暂停">
+                    <i class="fa fa-pause"></i>
+                  </button>`
+                ) : (
+                  `<button onclick="resumeTask('${task.id}')" class="text-green-500 hover:text-green-600 transition-colors" title="恢复">
+                    <i class="fa fa-play"></i>
+                  </button>`
+                )}
+                <button onclick="triggerTask('${task.id}')" class="text-blue-500 hover:text-blue-600 transition-colors" title="立即执行">
+                  <i class="fa fa-bolt"></i>
+                </button>
+                <button onclick="deleteTask('${task.id}')" class="text-red-500 hover:text-red-600 transition-colors" title="删除">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+        
+        // 更新分页信息
+        updatePaginationInfo();
+      } catch (error) {
+        console.error('加载任务列表失败:', error);
+        taskTableBody.innerHTML = `
+          <tr class="text-center">
+            <td colspan="6" class="px-6 py-10 text-gray-500">
+              <i class="fa fa-exclamation-circle mr-2 text-red-500"></i> 加载任务失败：${error.message}
+            </td>
+          </tr>
+        `;
+      }
+    }
+    
+    // 更新分页信息
+    function updatePaginationInfo() {
+      const paginationInfo = document.getElementById('paginationInfo');
+      const start = (currentPageIndex - 1) * pageSize + 1;
+      const end = Math.min(currentPageIndex * pageSize, totalTasks);
+      
+      paginationInfo.innerHTML = `显示 <span class="font-medium">${start}</span> 到 <span class="font-medium">${end}</span> 条，共 <span class="font-medium">${totalTasks}</span> 条`;
+      
+      // 更新分页按钮状态
+      prevPageBtn.disabled = currentPageIndex === 1;
+      nextPageBtn.disabled = currentPageIndex * pageSize >= totalTasks;
+    }
+
+    // 编辑任务
+    async function editTask(taskId) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/tasks/${taskId}`);
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const taskData = await response.json();
+        openTaskModal('edit', taskData);
+      } catch (error) {
+        console.error('获取任务详情失败:', error);
+        showNotification('获取任务详情失败，请稍后重试', 'error');
+      }
+    }
+
+    // 暂停任务
+    async function pauseTask(taskId) {
+      if (confirm('确定要暂停该任务吗？')) {
+        try {
+          const response = await fetch(`${API_BASE_URL}/tasks/${taskId}/pause`, { method: 'POST' });
+          if (!response.ok) {
+            throw new Error('暂停任务失败');
+          }
+          await loadTasks();
+          await loadDashboardData();
+          showNotification('任务已暂停', 'success');
+        } catch (error) {
+          console.error('暂停任务失败:', error);
+          showNotification('暂停任务失败，请稍后重试', 'error');
+        }
+      }
+    }
+
+    // 恢复任务
+    async function resumeTask(taskId) {
+      if (confirm('确定要恢复该任务吗？')) {
+        try {
+          const response = await fetch(`${API_BASE_URL}/tasks/${taskId}/resume`, { method: 'POST' });
+          if (!response.ok) {
+            throw new Error('恢复任务失败');
+          }
+          await loadTasks();
+          await loadDashboardData();
+          showNotification('任务已恢复', 'success');
+        } catch (error) {
+          console.error('恢复任务失败:', error);
+          showNotification('恢复任务失败，请稍后重试', 'error');
+        }
+      }
+    }
+
+    // 触发任务立即执行
+    async function triggerTask(taskId) {
+      if (confirm('确定要立即执行该任务吗？')) {
+        try {
+          const response = await fetch(`${API_BASE_URL}/tasks/${taskId}/trigger`, { method: 'POST' });
+          if (!response.ok) {
+            throw new Error('触发任务失败');
+          }
+          showNotification('任务触发成功，正在执行中', 'success');
+        } catch (error) {
+          console.error('触发任务失败:', error);
+          showNotification('触发任务失败，请稍后重试', 'error');
+        }
+      }
+    }
+
+    // 删除任务
+    async function deleteTask(taskId) {
+      if (confirm('确定要删除该任务吗？此操作不可撤销！')) {
+        try {
+          const response = await fetch(`${API_BASE_URL}/tasks/${taskId}`, { method: 'DELETE' });
+          if (!response.ok) {
+            throw new Error('删除任务失败');
+          }
+          await loadTasks();
+          await loadDashboardData();
+          showNotification('任务已删除', 'success');
+        } catch (error) {
+          console.error('删除任务失败:', error);
+          showNotification('删除任务失败，请稍后重试', 'error');
+        }
+      }
+    }
+
+    // 获取任务类型标签
+    function getTaskTypeLabel(type) {
+      const labels = {
+        once: '一次性',
+        delayed: '延迟执行',
+        periodic: '周期执行',
+        cron: 'Cron表达式'
+      };
+      return labels[type] || type;
+    }
+
+    // 初始化图表
+    function initCharts() {
+      // 任务执行趋势图
+      const executionTrendCtx = document.getElementById('executionTrendChart').getContext('2d');
+      new Chart(executionTrendCtx, {
+        type: 'line',
+        data: {
+          labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+          datasets: [
+            {
+              label: '成功执行',
+              data: [65, 78, 52, 81, 47, 91, 68],
+              borderColor: '#52c41a',
+              backgroundColor: 'rgba(82, 196, 26, 0.1)',
+              tension: 0.4,
+              fill: true
+            },
+            {
+              label: '失败执行',
+              data: [5, 3, 9, 4, 7, 2, 6],
+              borderColor: '#f5222d',
+              backgroundColor: 'rgba(245, 34, 45, 0.1)',
+              tension: 0.4,
+              fill: true
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+            },
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: {
+                color: 'rgba(0, 0, 0, 0.05)'
+              }
+            },
+            x: {
+              grid: {
+                display: false
+              }
+            }
+          }
+        }
+      });
+
+      // 任务类型分布图
+      const taskTypeCtx = document.getElementById('taskTypeChart').getContext('2d');
+      new Chart(taskTypeCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Cron表达式', '周期执行', '延迟执行', '一次性'],
+          datasets: [
+            {
+              data: [45, 25, 15, 15],
+              backgroundColor: [
+                '#1677ff',
+                '#52c41a',
+                '#faad14',
+                '#722ed1'
+              ],
+              borderWidth: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+            }
+          },
+          cutout: '65%'
+        }
+      });
+    }
+
+    // 切换主题
+    function toggleTheme() {
+      isDarkMode = !isDarkMode;
+      const icon = themeToggle.querySelector('i');
+      
+      if (isDarkMode) {
+        document.documentElement.classList.add('dark');
+        icon.classList.remove('fa-moon-o');
+        icon.classList.add('fa-sun-o');
+      } else {
+        document.documentElement.classList.remove('dark');
+        icon.classList.remove('fa-sun-o');
+        icon.classList.add('fa-moon-o');
+      }
+    }
+
+    // 显示通知
+    function showNotification(message, type = 'info') {
+      // 创建通知元素
+      const notification = document.createElement('div');
+      notification.className = `fixed top-4 right-4 px-4 py-3 rounded-md shadow-lg transform transition-all duration-300 ease-in-out z-50 max-w-sm w-full flex items-center ${type === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : type === 'error' ? 'bg-red-50 text-red-800 border border-red-200' : 'bg-blue-50 text-blue-800 border border-blue-200'}`;
+      
+      // 添加图标
+      const iconClass = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+      notification.innerHTML = `
+        <i class="fa ${iconClass} mr-3 text-lg"></i>
+        <div class="flex-1">
+          <p class="text-sm font-medium">${message}</p>
+        </div>
+        <button class="ml-4 text-gray-400 hover:text-gray-600 focus:outline-none" onclick="this.parentElement.remove()">
+          <i class="fa fa-times"></i>
+        </button>
+      `;
+      
+      // 添加到页面
+      document.body.appendChild(notification);
+      
+      // 入场动画
+      setTimeout(() => {
+        notification.classList.remove('translate-x-full');
+        notification.classList.add('translate-x-0');
+      }, 10);
+      
+      // 自动关闭
+      setTimeout(() => {
+        notification.classList.add('opacity-0');
+        notification.classList.add('translate-x-full');
+        setTimeout(() => {
+          notification.remove();
+        }, 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>

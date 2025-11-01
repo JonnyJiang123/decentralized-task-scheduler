@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bun test --help)",
+      "Bash(bun run dev)",
+      "Bash(curl -s http://localhost:3000/api/tasks)",
+      "Bash(curl -s http://localhost:3000/health)",
+      "Bash(curl -s http://localhost:3000/api/cluster/stats)",
+      "Bash(curl -s http://localhost:3000/api/health)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

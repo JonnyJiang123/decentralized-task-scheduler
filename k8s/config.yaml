@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: task-scheduler-config
+data:
+  log_level: "info"
+  db_type: "memory"  # 可选值: memory, file, mysql
+  worker_expiry_timeout: "30000"
+  scan_interval: "10"
+  heartbeat_interval: "5000"
+  max_concurrent_tasks: "1000"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: task-scheduler-secrets
+type: Opaque
+stringData:
+  # MySQL连接URL示例 (如果使用MySQL)
+  db_url: "mysql://user:password@mysql-host:3306/task_scheduler"
+  # Redis连接URL示例 (如果使用Redis分布式锁)
+  redis_url: "redis://redis-host:6379/0"
+  # 文件存储路径 (如果使用文件存储)
+  file_store_path: "/app/data/tasks.json"

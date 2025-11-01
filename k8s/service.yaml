@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: task-scheduler-service
+  labels:
+    app: task-scheduler
+spec:
+  type: ClusterIP
+  selector:
+    app: task-scheduler
+  ports:
+  - port: 80
+    targetPort: 3000
+    protocol: TCP
+    name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: task-scheduler-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  rules:
+  - host: scheduler.your-domain.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: task-scheduler-service
+            port:
+              number: 80
