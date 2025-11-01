@@ -9,7 +9,11 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/gin-gonic/gin"
+	"github.com/jonnyjiang/decentralized-task-scheduler/internal/api"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/config"
+	"github.com/jonnyjiang/decentralized-task-scheduler/internal/repository"
+	"github.com/jonnyjiang/decentralized-task-scheduler/internal/scheduler"
 	"github.com/jonnyjiang/decentralized-task-scheduler/pkg/logger"
 	"go.uber.org/zap"
 )
@@ -75,20 +79,53 @@ func main() {
 		zap.Int("port", cfg.Server.Port),
 	)
 
-	// TODO: 初始化数据库
-	// TODO: 初始化调度器
-	// TODO: 启动 HTTP 服务器
+	// 初始化数据库
+	db, err := repository.NewDatabase(&cfg.Database)
+	if err != nil {
+		logger.Fatal("Failed to connect to database", zap.Error(err))
+	}
+	defer db.Close()
 
-	// 临时 HTTP 服务器（用于测试）
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"status":"ok","version":"%s"}`, Version)
-	})
+	// 运行数据库迁移
+	if err := db.AutoMigrate(); err != nil {
+		logger.Fatal("Failed to migrate database", zap.Error(err))
+	}
 
+	// 创建 Repository 实例
+	taskRepo := repository.NewSQLiteTaskRepository(db.DB())
+	execRepo := repository.NewSQLiteExecutionRepository(db.DB())
+
+	// 初始化调度器
+	taskScheduler := scheduler.NewScheduler(
+		&cfg.Scheduler,
+		taskRepo,
+		execRepo,
+	)
+
+	// 启动调度器
+	if err := taskScheduler.Start(); err != nil {
+		logger.Fatal("Failed to start scheduler", zap.Error(err))
+	}
+	defer taskScheduler.Stop()
+
+	// 设置 Gin 模式
+	if cfg.Log.Level == "debug" {
+		gin.SetMode(gin.DebugMode)
+	} else {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	// 创建 Gin 引擎
+	engine := gin.New()
+
+	// 配置路由
+	router := api.NewRouter(taskRepo, execRepo)
+	router.Setup(engine)
+
+	// 创建 HTTP 服务器
 	server := &http.Server{
 		Addr:         fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port),
-		Handler:      mux,
+		Handler:      engine,
 		ReadTimeout:  cfg.Server.ReadTimeout,
 		WriteTimeout: cfg.Server.WriteTimeout,
 	}
