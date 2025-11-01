@@ -19,11 +19,18 @@ type TaskExecutor struct {
 	workerID string
 }
 
-// NewTaskExecutor 创建任务执行器
+// NewTaskExecutor 创建任务执行器（高性能HTTP客户端配置）
 func NewTaskExecutor(workerID string, timeout time.Duration) *TaskExecutor {
 	return &TaskExecutor{
 		client: &http.Client{
 			Timeout: timeout,
+			Transport: &http.Transport{
+				MaxIdleConns:        200,              // 最大空闲连接
+				MaxIdleConnsPerHost: 100,              // 每个host最大空闲连接
+				IdleConnTimeout:     90 * time.Second, // 空闲连接超时
+				DisableKeepAlives:   false,            // 启用keep-alive
+				MaxConnsPerHost:     0,                // 不限制每个host的总连接数
+			},
 		},
 		workerID: workerID,
 	}
@@ -44,6 +51,7 @@ func (e *TaskExecutor) Execute(ctx context.Context, task *model.Task) *ExecuteRe
 		WorkerID:  e.workerID,
 		StartTime: startTime.UnixMilli(),
 		Success:   false,
+		IsTimeout: false,
 	}
 
 	// 带重试的执行
@@ -80,6 +88,11 @@ func (e *TaskExecutor) Execute(ctx context.Context, task *model.Task) *ExecuteRe
 				Execution: execution,
 				Err:       nil,
 			}
+		}
+
+		// 检查是否是超时错误
+		if ctx.Err() == context.DeadlineExceeded {
+			execution.IsTimeout = true
 		}
 
 		lastErr = err

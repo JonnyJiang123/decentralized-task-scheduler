@@ -9,17 +9,22 @@ import (
 	"github.com/google/uuid"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/model"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/repository"
+	"github.com/jonnyjiang/decentralized-task-scheduler/internal/scheduler"
 	"github.com/jonnyjiang/decentralized-task-scheduler/pkg/logger"
 )
 
 // TaskHandler 任务处理器
 type TaskHandler struct {
-	taskRepo repository.TaskRepository
+	taskRepo  repository.TaskRepository
+	scheduler *scheduler.Scheduler
 }
 
 // NewTaskHandler 创建任务处理器
-func NewTaskHandler(taskRepo repository.TaskRepository) *TaskHandler {
-	return &TaskHandler{taskRepo: taskRepo}
+func NewTaskHandler(taskRepo repository.TaskRepository, sched *scheduler.Scheduler) *TaskHandler {
+	return &TaskHandler{
+		taskRepo:  taskRepo,
+		scheduler: sched,
+	}
 }
 
 // CreateTask 创建任务
@@ -37,11 +42,18 @@ func (h *TaskHandler) CreateTask(c *gin.Context) {
 		return
 	}
 
+	// 规范化URL（自动补全http/https协议）
+	normalizedURL, err := NormalizeURL(req.URL)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid URL format: " + err.Error()})
+		return
+	}
+
 	// 创建任务
 	task := &model.Task{
 		ID:             uuid.New().String(), // 使用 UUID 生成唯一 ID
 		Name:           req.Name,
-		URL:            req.URL,
+		URL:            normalizedURL, // 使用规范化后的URL
 		Type:           req.Type,
 		CronExpression: req.CronExpression,
 		Interval:       req.Interval,
@@ -74,6 +86,12 @@ func (h *TaskHandler) CreateTask(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create task"})
 		return
 	}
+
+	// 【调试】暂时禁用NotifyNewTask，只依赖TaskLoader扫描
+	// 避免任务被添加两次（NotifyNewTask + TaskLoader）
+	// if h.scheduler != nil {
+	// 	h.scheduler.NotifyNewTask(task.ID)
+	// }
 
 	c.JSON(http.StatusOK, task)
 }
@@ -224,7 +242,13 @@ func (h *TaskHandler) UpdateTask(c *gin.Context) {
 		task.Name = *req.Name
 	}
 	if req.URL != nil {
-		task.URL = *req.URL
+		// 规范化URL（自动补全http/https协议）
+		normalizedURL, err := NormalizeURL(*req.URL)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid URL format: " + err.Error()})
+			return
+		}
+		task.URL = normalizedURL
 	}
 	if req.Type != nil {
 		task.Type = *req.Type
@@ -321,4 +345,98 @@ func (h *TaskHandler) ResumeTask(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Task resumed successfully"})
+}
+
+// CreateTasksBatch 批量创建任务
+// @Summary 批量创建任务
+// @Tags 任务管理
+// @Accept json
+// @Produce json
+// @Param tasks body []model.CreateTaskRequest true "任务列表"
+// @Success 200 {object} map[string]interface{}
+// @Router /api/tasks/batch/create [post]
+func (h *TaskHandler) CreateTasksBatch(c *gin.Context) {
+	var requests []model.CreateTaskRequest
+	if err := c.ShouldBindJSON(&requests); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request: " + err.Error()})
+		return
+	}
+
+	if len(requests) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Empty task list"})
+		return
+	}
+
+	if len(requests) > 1000 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Too many tasks, max 1000 per batch"})
+		return
+	}
+
+	// 构建任务列表
+	tasks := make([]*model.Task, len(requests))
+	now := time.Now()
+
+	for i, req := range requests {
+		task := &model.Task{
+			ID:             uuid.New().String(),
+			Name:           req.Name,
+			URL:            req.URL,
+			Type:           req.Type,
+			CronExpression: req.CronExpression,
+			Interval:       req.Interval,
+			Delay:          req.Delay,
+			Params:         req.Params,
+			Timeout:        req.Timeout,
+			RetryCount:     req.RetryCount,
+			RetryInterval:  req.RetryInterval,
+			Status:         model.TaskStatusActive,
+			Description:    req.Description,
+			NextRunAt:      &now,
+		}
+
+		// 设置默认值
+		if task.Timeout == 0 {
+			task.Timeout = 30000
+		}
+		if task.RetryCount == 0 {
+			task.RetryCount = 3
+		}
+		if task.RetryInterval == 0 {
+			task.RetryInterval = 1000
+		}
+
+		tasks[i] = task
+	}
+
+	// 批量创建
+	if err := h.taskRepo.CreateBatch(c.Request.Context(), tasks); err != nil {
+		logger.Sugar.Errorw("Failed to create tasks in batch", "error", err, "count", len(tasks))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create tasks"})
+		return
+	}
+	
+	logger.Sugar.Infow("Batch create tasks succeeded", "count", len(tasks))
+
+	// 【调试】暂时禁用NotifyNewTask，只依赖TaskLoader扫描
+	// 避免任务被添加两次
+	// if h.scheduler != nil && len(tasks) > 0 {
+	// 	// 异步批量通知
+	// 	go func(taskIDs []string) {
+	// 		for _, taskID := range taskIDs {
+	// 			h.scheduler.NotifyNewTask(taskID)
+	// 		}
+	// 	}(func() []string {
+	// 		ids := make([]string, len(tasks))
+	// 		for i, task := range tasks {
+	// 			ids[i] = task.ID
+	// 		}
+	// 		return ids
+	// 	}())
+	// }
+
+	c.JSON(http.StatusOK, gin.H{
+		"total":   len(tasks),
+		"success": len(tasks),
+		"message": "Tasks created successfully",
+	})
 }

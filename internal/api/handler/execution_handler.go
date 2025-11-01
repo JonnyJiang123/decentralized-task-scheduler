@@ -257,3 +257,53 @@ func (h *ExecutionHandler) DeleteOldExecutions(c *gin.Context) {
 		"deleted": deleted,
 	})
 }
+
+// GetGlobalTrendStats 获取全局趋势统计（DOD/WOW）
+// @Summary 获取全局趋势统计
+// @Tags 执行日志
+// @Produce json
+// @Success 200 {object} model.TrendStats
+// @Router /api/executions/trend [get]
+func (h *ExecutionHandler) GetGlobalTrendStats(c *gin.Context) {
+	stats, err := h.execRepo.GetTrendStats(c.Request.Context(), "")
+	if err != nil {
+		logger.Sugar.Errorw("Failed to get global trend stats", "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get trend statistics"})
+		return
+	}
+
+	c.JSON(http.StatusOK, stats)
+}
+
+// GetTaskTrendStats 获取任务趋势统计（DOD/WOW）
+// @Summary 获取任务趋势统计
+// @Tags 执行日志
+// @Produce json
+// @Param id path string true "任务ID"
+// @Success 200 {object} model.TrendStats
+// @Router /api/tasks/{id}/trend [get]
+func (h *ExecutionHandler) GetTaskTrendStats(c *gin.Context) {
+	taskID := c.Param("id")
+
+	// 验证任务是否存在
+	task, err := h.taskRepo.GetByID(c.Request.Context(), taskID)
+	if err != nil {
+		logger.Sugar.Errorw("Failed to get task", "taskId", taskID, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get task"})
+		return
+	}
+
+	if task == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		return
+	}
+
+	stats, err := h.execRepo.GetTrendStats(c.Request.Context(), taskID)
+	if err != nil {
+		logger.Sugar.Errorw("Failed to get task trend stats", "taskId", taskID, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get trend statistics"})
+		return
+	}
+
+	c.JSON(http.StatusOK, stats)
+}

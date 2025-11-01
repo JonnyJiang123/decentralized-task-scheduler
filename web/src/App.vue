@@ -13,6 +13,7 @@
       >
         <el-menu-item index="/tasks">任务管理</el-menu-item>
         <el-menu-item index="/executions">执行记录</el-menu-item>
+        <el-menu-item index="/metrics">系统监控</el-menu-item>
       </el-menu>
     </el-header>
     <el-main>

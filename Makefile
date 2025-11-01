@@ -59,6 +59,24 @@ run-frontend: ## 运行前端开发服务器
 	@echo "$(BLUE)🚀 Running frontend dev server...$(NC)"
 	@cd $(WEB_DIR) && npm run dev
 
+.PHONY: start
+start: ## 一键启动前后端服务（Windows使用start.bat，Linux/Mac使用start.sh）
+	@echo "$(BLUE)🚀 Starting all services...$(NC)"
+ifeq ($(OS),Windows_NT)
+	@cmd /c start.bat
+else
+	@bash start.sh
+endif
+
+.PHONY: stop
+stop: ## 停止所有服务（仅Windows）
+	@echo "$(BLUE)🛑 Stopping all services...$(NC)"
+ifeq ($(OS),Windows_NT)
+	@cmd /c stop.bat
+else
+	@echo "$(YELLOW)⚠ On Linux/Mac, press Ctrl+C in start.sh terminal to stop$(NC)"
+endif
+
 ##@ 代码质量
 
 .PHONY: fmt

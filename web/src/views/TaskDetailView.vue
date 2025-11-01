@@ -1,5 +1,11 @@
 <template>
   <div v-loading="taskStore.loading">
+    <!-- 任务趋势统计 -->
+    <TrendStats :stats="trendStats" :loading="loadingStats" style="margin-bottom: 20px" />
+
+    <!-- 任务趋势图表 -->
+    <TrendChart :stats="trendStats" :loading="loadingStats" style="margin-bottom: 20px" />
+
     <el-card v-if="taskStore.currentTask">
       <template #header>
         <el-row justify="space-between" align="middle">
@@ -151,7 +157,9 @@ import { useRouter } from 'vue-router'
 import { useTaskStore } from '@/stores/task'
 import { taskApi } from '@/api/task'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import type { UpdateTaskRequest } from '@/types'
+import TrendStats from '@/components/TrendStats.vue'
+import TrendChart from '@/components/TrendChart.vue'
+import type { UpdateTaskRequest, TrendStats as TrendStatsType } from '@/types'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -159,6 +167,8 @@ const taskStore = useTaskStore()
 
 const showEdit = ref(false)
 const taskStats = ref<any>(null)
+const trendStats = ref<TrendStatsType | null>(null)
+const loadingStats = ref(false)
 
 const editForm = ref<UpdateTaskRequest>({})
 
@@ -178,6 +188,7 @@ onMounted(async () => {
     }
   }
   loadStats()
+  loadTrendStats()
 })
 
 async function loadStats() {
@@ -185,6 +196,17 @@ async function loadStats() {
     taskStats.value = await taskApi.getStats(props.id)
   } catch (error) {
     console.error('Failed to load stats:', error)
+  }
+}
+
+async function loadTrendStats() {
+  loadingStats.value = true
+  try {
+    trendStats.value = await taskApi.getTrendStats(props.id)
+  } catch (error) {
+    console.error('Failed to load trend stats:', error)
+  } finally {
+    loadingStats.value = false
   }
 }
 

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/api"
@@ -26,6 +27,14 @@ var (
 )
 
 func main() {
+	// 捕获panic
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(os.Stderr, "PANIC: %v\n", r)
+			os.Exit(1)
+		}
+	}()
+
 	// 解析命令行参数
 	var (
 		configPath = flag.String("config", "", "配置文件路径")
@@ -93,7 +102,14 @@ func main() {
 
 	// 创建 Repository 实例
 	taskRepo := repository.NewSQLiteTaskRepository(db.DB())
-	execRepo := repository.NewSQLiteExecutionRepository(db.DB())
+	defer taskRepo.Close() // 确保缓存刷盘
+	
+	// 创建ExecutionRepository（带WAL路径）
+	walPath := "./data/execution.wal"
+	execRepo, err := repository.NewSQLiteExecutionRepository(db.DB(), walPath)
+	if err != nil {
+		logger.Fatal("Failed to create execution repository", zap.Error(err))
+	}
 
 	// 初始化调度器
 	taskScheduler := scheduler.NewScheduler(
@@ -118,16 +134,19 @@ func main() {
 	// 创建 Gin 引擎
 	engine := gin.New()
 
-	// 配置路由
-	router := api.NewRouter(taskRepo, execRepo)
+	// 配置路由（传入调度器实例和workerID）
+	router := api.NewRouter(taskRepo, execRepo, taskScheduler, cfg.Scheduler.WorkerID)
 	router.Setup(engine)
 
-	// 创建 HTTP 服务器
+	// 创建 HTTP 服务器（高性能配置）
 	server := &http.Server{
-		Addr:         fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port),
-		Handler:      engine,
-		ReadTimeout:  cfg.Server.ReadTimeout,
-		WriteTimeout: cfg.Server.WriteTimeout,
+		Addr:              fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port),
+		Handler:           engine,
+		ReadTimeout:       cfg.Server.ReadTimeout,
+		WriteTimeout:      cfg.Server.WriteTimeout,
+		MaxHeaderBytes:    1 << 20, // 1MB
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	// 启动服务器

@@ -1,5 +1,11 @@
 import api from './index'
-import type { Task, CreateTaskRequest, UpdateTaskRequest, TaskListResponse } from '@/types'
+import type {
+  Task,
+  CreateTaskRequest,
+  UpdateTaskRequest,
+  TaskListResponse,
+  TrendStats,
+} from "@/types";
 
 export const taskApi = {
   // 获取任务列表
@@ -45,5 +51,10 @@ export const taskApi = {
   // 获取任务统计
   getStats(taskId: string) {
     return api.get(`/tasks/${taskId}/stats`)
+  },
+
+  // 获取任务趋势统计
+  getTrendStats(taskId: string) {
+    return api.get<any, TrendStats>(`/tasks/${taskId}/trend`)
   }
 }

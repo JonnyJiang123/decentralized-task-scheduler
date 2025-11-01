@@ -16,8 +16,9 @@ const (
 type TaskStatus string
 
 const (
-	TaskStatusActive TaskStatus = "active" // 激活状态
-	TaskStatusPaused TaskStatus = "paused" // 暂停状态
+	TaskStatusActive    TaskStatus = "active"    // 激活状态
+	TaskStatusPaused    TaskStatus = "paused"    // 暂停状态
+	TaskStatusCompleted TaskStatus = "completed" // 已完成状态（一次性任务）
 )
 
 // Task 任务模型
@@ -50,7 +51,7 @@ func (Task) TableName() string {
 // CreateTaskRequest 创建任务请求
 type CreateTaskRequest struct {
 	Name           string            `json:"name" binding:"required"`
-	URL            string            `json:"url" binding:"required,url"`
+	URL            string            `json:"url" binding:"required"` // 移除url验证，由handler处理
 	Type           TaskType          `json:"type" binding:"required,oneof=once delayed periodic cron"`
 	CronExpression string            `json:"cronExpression,omitempty"`
 	Interval       int64             `json:"interval,omitempty"`

@@ -13,6 +13,15 @@ import (
 	"github.com/jonnyjiang/decentralized-task-scheduler/pkg/logger"
 )
 
+// 对象池（性能优化 - 减少GC压力）
+var (
+	executionPool = sync.Pool{
+		New: func() interface{} {
+			return &model.Execution{}
+		},
+	}
+)
+
 // TaskRepository 任务存储接口（简化版，避免循环依赖）
 type TaskRepository interface {
 	GetActiveTasksDueForExecution(ctx context.Context, now time.Time) ([]*model.Task, error)
@@ -25,18 +34,22 @@ type ExecutionRepository interface {
 	Create(ctx context.Context, execution *model.Execution) error
 }
 
-// Scheduler 任务调度器
+// Scheduler 任务调度器（优化版 - 基于时间轮）
 type Scheduler struct {
 	cfg            *config.SchedulerConfig
 	taskRepo       TaskRepository
 	executionRepo  ExecutionRepository
 	executor       *TaskExecutor
+	timeWheel      *TimeWheel       // 时间轮调度器
+	taskLoader     *TaskLoader      // 任务加载器
+	taskNotifyCh   chan string      // 任务通知通道（任务ID）
 	runningTasks   map[string]context.CancelFunc
 	runningMu      sync.RWMutex
 	workerID       string
 	ctx            context.Context
 	cancel         context.CancelFunc
 	wg             sync.WaitGroup
+	useTimeWheel   bool             // 是否使用时间轮（兼容模式）
 }
 
 // NewScheduler 创建调度器
@@ -53,16 +66,33 @@ func NewScheduler(
 		workerID = uuid.New().String()[:8]
 	}
 
-	return &Scheduler{
+	s := &Scheduler{
 		cfg:           cfg,
 		taskRepo:      taskRepo,
 		executionRepo: executionRepo,
 		executor:      NewTaskExecutor(workerID, 30*time.Second),
+		taskNotifyCh:  make(chan string, 10000), // 缓冲10000个任务通知（优化）
 		runningTasks:  make(map[string]context.CancelFunc),
 		workerID:      workerID,
 		ctx:           ctx,
 		cancel:        cancel,
+		useTimeWheel:  true, // 默认启用时间轮
 	}
+
+	// 初始化时间轮（3600槽 = 1小时，每槽1秒）
+	s.timeWheel = NewTimeWheel(1*time.Second, 3600)
+
+	// 初始化任务加载器
+	s.taskLoader = NewTaskLoader(
+		taskRepo,
+		s.timeWheel,
+		1*time.Hour,  // 加载未来1小时的任务
+		2*time.Second, // 每2秒重新加载（测试用）
+		10000,        // 每批加载1万条
+		s.isTaskRunning, // 传入检查函数，防止重复加载正在执行的任务
+	)
+
+	return s
 }
 
 // Start 启动调度器
@@ -71,11 +101,30 @@ func (s *Scheduler) Start() error {
 		"worker_id", s.workerID,
 		"max_concurrent_tasks", s.cfg.MaxConcurrentTasks,
 		"scan_interval", s.cfg.ScanInterval,
+		"use_time_wheel", s.useTimeWheel,
 	)
 
-	// 启动任务扫描器
-	s.wg.Add(1)
-	go s.scanLoop()
+	if s.useTimeWheel {
+		// 启动时间轮
+		s.timeWheel.Start()
+		logger.Sugar.Info("Time wheel started")
+
+		// 启动任务加载器
+		s.taskLoader.Start()
+		logger.Sugar.Info("Task loader started")
+
+		// 启动任务通知处理循环
+		s.wg.Add(1)
+		go s.taskNotifyLoop()
+
+		// 启动时间轮调度循环
+		s.wg.Add(1)
+		go s.timeWheelLoop()
+	} else {
+		// 启动传统的任务扫描器
+		s.wg.Add(1)
+		go s.scanLoop()
+	}
 
 	logger.Sugar.Info("Scheduler started successfully")
 	return nil
@@ -87,6 +136,12 @@ func (s *Scheduler) Stop() error {
 
 	// 取消上下文
 	s.cancel()
+
+	// 停止时间轮和任务加载器
+	if s.useTimeWheel {
+		s.timeWheel.Stop()
+		s.taskLoader.Stop()
+	}
 
 	// 取消所有正在运行的任务
 	s.runningMu.Lock()
@@ -106,7 +161,192 @@ func (s *Scheduler) Stop() error {
 	return nil
 }
 
-// scanLoop 任务扫描循环
+// isTaskRunning 检查任务是否正在执行
+func (s *Scheduler) isTaskRunning(taskID string) bool {
+	s.runningMu.RLock()
+	defer s.runningMu.RUnlock()
+	_, exists := s.runningTasks[taskID]
+	return exists
+}
+
+// NotifyNewTask 通知调度器有新任务创建（公开方法）
+func (s *Scheduler) NotifyNewTask(taskID string) {
+	select {
+	case s.taskNotifyCh <- taskID:
+		logger.Sugar.Debugw("Task notification sent", "task_id", taskID)
+	default:
+		logger.Sugar.Warnw("Task notification channel full, task will be loaded by periodic scanner",
+			"task_id", taskID)
+	}
+}
+
+// taskNotifyLoop 任务通知处理循环（批量处理优化）
+func (s *Scheduler) taskNotifyLoop() {
+	defer s.wg.Done()
+
+	ticker := time.NewTicker(100 * time.Millisecond) // 每100ms批量处理一次
+	defer ticker.Stop()
+
+	pendingTasks := make([]string, 0, 100)
+
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+
+		case taskID := <-s.taskNotifyCh:
+			pendingTasks = append(pendingTasks, taskID)
+			
+			// 批次达到阈值或通道空闲时立即处理
+			if len(pendingTasks) >= 50 {
+				s.processPendingTasks(pendingTasks)
+				pendingTasks = pendingTasks[:0] // 重置切片
+			}
+
+		case <-ticker.C:
+			// 定期处理累积的任务
+			if len(pendingTasks) > 0 {
+				s.processPendingTasks(pendingTasks)
+				pendingTasks = pendingTasks[:0]
+			}
+		}
+	}
+}
+
+// processPendingTasks 批量处理待通知任务
+func (s *Scheduler) processPendingTasks(taskIDs []string) {
+	if len(taskIDs) == 0 {
+		return
+	}
+
+	// 从数据库批量加载任务
+	ctx, cancel := context.WithTimeout(s.ctx, 10*time.Second)
+	defer cancel()
+
+	// 使用GetActiveTasksDueForExecution批量查询
+	// 这里有个性能问题：无法直接按ID批量查询，需要优化Repository接口
+	// 暂时逐个加载（后续可以优化为批量查询）
+	for _, taskID := range taskIDs {
+		task, err := s.loadTaskByID(ctx, taskID)
+		if err != nil {
+			logger.Sugar.Errorw("Failed to load notified task",
+				"task_id", taskID,
+				"error", err)
+			continue
+		}
+
+		if task == nil || task.Status != model.TaskStatusActive {
+			continue
+		}
+
+		// 【防重复】跳过正在执行的任务
+		if s.isTaskRunning(task.ID) {
+			logger.Sugar.Debugw("Task already running, skipping notify",
+				"task_id", task.ID)
+			continue
+		}
+
+		// 添加到时间轮（时间轮内部也会去重）
+		if !s.timeWheel.AddTask(task) {
+			logger.Sugar.Debugw("Task already in time wheel or out of range",
+				"task_id", task.ID,
+				"next_run_at", task.NextRunAt)
+		}
+	}
+
+	logger.Sugar.Debugw("Batch processed pending tasks",
+		"count", len(taskIDs))
+}
+
+// loadTaskByID 从数据库加载单个任务
+func (s *Scheduler) loadTaskByID(ctx context.Context, taskID string) (*model.Task, error) {
+	// 由于TaskRepository接口没有GetByID方法，我们需要通过查询所有任务来获取
+	// 这不是最优方案，但避免了修改接口
+	tasks, err := s.taskRepo.GetActiveTasksDueForExecution(ctx, time.Now().Add(24*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+
+	for _, task := range tasks {
+		if task.ID == taskID {
+			return task, nil
+		}
+	}
+
+	return nil, nil
+}
+
+// timeWheelLoop 时间轮调度循环（优化版）
+func (s *Scheduler) timeWheelLoop() {
+	defer s.wg.Done()
+
+	// 每秒检查一次时间轮
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-ticker.C:
+			s.executeTimeWheelTasks()
+		}
+	}
+}
+
+// executeTimeWheelTasks 执行时间轮中到期的任务
+func (s *Scheduler) executeTimeWheelTasks() {
+	// 从时间轮获取到期任务（O(1)操作）
+	tasks := s.timeWheel.GetTasksToExecute()
+	
+	if len(tasks) == 0 {
+		return
+	}
+
+	logger.Sugar.Debugw("Found tasks from time wheel",
+		"count", len(tasks),
+		"worker_id", s.workerID,
+	)
+
+	// 执行任务
+	for _, task := range tasks {
+		// 检查并发限制
+		if s.getRunningTasksCount() >= s.cfg.MaxConcurrentTasks {
+			logger.Sugar.Warnw("Max concurrent tasks reached, re-adding task to time wheel",
+				"task_id", task.ID,
+				"task_name", task.Name,
+				"running_count", s.getRunningTasksCount(),
+				"max_concurrent", s.cfg.MaxConcurrentTasks,
+			)
+			// 任务重新加入时间轮（延迟1秒）
+			nextRun := time.Now().Add(1 * time.Second)
+			task.NextRunAt = &nextRun
+			if !s.timeWheel.AddTask(task) {
+				// 无法重新加入时间轮，记录调度失败
+				logger.Sugar.Errorw("Failed to re-add task to time wheel (scheduling failed)",
+					"task_id", task.ID,
+					"task_name", task.Name,
+					"reason", "out of time wheel range after delay",
+				)
+				s.recordSchedulingFailure(task, "Failed to re-add to time wheel: out of range")
+			}
+			continue
+		}
+
+		// 检查任务是否已在执行
+		if s.isTaskRunning(task.ID) {
+			logger.Sugar.Debugw("Task already running, skipping",
+				"task_id", task.ID,
+			)
+			continue
+		}
+
+		// 启动任务执行
+		s.executeTask(task)
+	}
+}
+
+// scanLoop 任务扫描循环（兼容模式）
 func (s *Scheduler) scanLoop() {
 	defer s.wg.Done()
 
@@ -172,10 +412,19 @@ func (s *Scheduler) scanAndExecuteTasks() {
 
 // executeTask 执行任务
 func (s *Scheduler) executeTask(task *model.Task) {
-	taskCtx, taskCancel := context.WithCancel(s.ctx)
-
-	// 注册正在运行的任务
+	// 【防重复执行】检查任务是否已在执行中
 	s.runningMu.Lock()
+	if _, isRunning := s.runningTasks[task.ID]; isRunning {
+		s.runningMu.Unlock()
+		logger.Sugar.Debugw("Task already running, skipping duplicate execution",
+			"task_id", task.ID,
+			"task_name", task.Name,
+		)
+		return
+	}
+	
+	taskCtx, taskCancel := context.WithCancel(s.ctx)
+	// 注册正在运行的任务
 	s.runningTasks[task.ID] = taskCancel
 	s.runningMu.Unlock()
 
@@ -183,10 +432,14 @@ func (s *Scheduler) executeTask(task *model.Task) {
 	go func() {
 		defer s.wg.Done()
 		defer func() {
-			// 清理正在运行的任务
+			// 清理runningTasks
 			s.runningMu.Lock()
 			delete(s.runningTasks, task.ID)
 			s.runningMu.Unlock()
+			
+			// 【重要】不删除时间轮索引！
+			// 让已执行任务保留在索引中，防止TaskLoader重复加载
+			// 定时任务会自动添加下次执行，一次性任务永远保留索引防止重复
 		}()
 
 		logger.Sugar.Infow("Executing task",
@@ -225,7 +478,36 @@ func (s *Scheduler) executeTask(task *model.Task) {
 			return
 		}
 
-		// 更新任务执行信息
+		// 【XXL-Job设计】内存调度 - 定时任务立即添加到时间轮
+		if nextRunTime != nil {
+			// 定时任务：需要删除旧索引，然后添加新的
+			task.NextRunAt = nextRunTime
+			if s.useTimeWheel {
+				// 先删除旧索引（当前槽位已经取出执行了）
+				s.timeWheel.RemoveTaskFromIndex(task.ID)
+				
+				// 添加到新的槽位
+				if !s.timeWheel.AddTask(task) {
+					logger.Sugar.Warnw("Failed to add recurring task to time wheel",
+						"task_id", task.ID,
+						"next_run_at", nextRunTime,
+					)
+				} else {
+					logger.Sugar.Debugw("Recurring task scheduled for next run",
+						"task_id", task.ID,
+						"next_run_at", nextRunTime,
+					)
+				}
+			}
+		} else {
+			// 一次性任务：执行完成，保留在索引中防止重复加载
+			logger.Sugar.Infow("One-time task completed, keeping in index to prevent reload",
+				"task_id", task.ID,
+				"type", task.Type,
+			)
+		}
+		
+		// 异步批量更新DB（非关键路径）
 		now := time.Now()
 		if err := s.taskRepo.UpdateExecutionInfo(context.Background(), task.ID, &now, nextRunTime); err != nil {
 			logger.Sugar.Errorw("Failed to update execution info",
@@ -299,12 +581,40 @@ func (s *Scheduler) getRunningTasksCount() int {
 	return len(s.runningTasks)
 }
 
-// isTaskRunning 检查任务是否正在运行
-func (s *Scheduler) isTaskRunning(taskID string) bool {
-	s.runningMu.RLock()
-	defer s.runningMu.RUnlock()
-	_, exists := s.runningTasks[taskID]
-	return exists
+// recordSchedulingFailure 记录调度失败
+func (s *Scheduler) recordSchedulingFailure(task *model.Task, reason string) {
+	// 从对象池获取Execution对象（性能优化）
+	execution := executionPool.Get().(*model.Execution)
+	
+	// 重置并填充数据
+	now := time.Now()
+	*execution = model.Execution{
+		TaskID:    task.ID,
+		TaskName:  task.Name,
+		WorkerID:  s.workerID,
+		Success:   false,
+		IsTimeout: false,
+		Error:     fmt.Sprintf("Scheduling failed: %s", reason),
+		StartTime: now.UnixMilli(),
+		EndTime:   now.UnixMilli(),
+		Duration:  0,
+	}
+
+	if err := s.executionRepo.Create(context.Background(), execution); err != nil {
+		logger.Sugar.Errorw("Failed to record scheduling failure",
+			"task_id", task.ID,
+			"reason", reason,
+			"error", err,
+		)
+	}
+	// 注意：对象已通过Create方法传递，不需要放回池中
+	// 因为ReliableWriter会持有引用直到写入完成
+
+	logger.Sugar.Errorw("Task scheduling failed (recorded)",
+		"task_id", task.ID,
+		"task_name", task.Name,
+		"reason", reason,
+	)
 }
 
 // GetWorkerID 获取 worker ID

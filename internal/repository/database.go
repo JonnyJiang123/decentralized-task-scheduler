@@ -19,40 +19,62 @@ db *gorm.DB
 
 // NewDatabase 创建数据库实例
 func NewDatabase(cfg *config.DatabaseConfig) (*Database, error) {
-// 配置 GORM 日志
-gormConfig := &gorm.Config{
-Logger: gormlogger.Default.LogMode(gormlogger.Silent),
-NowFunc: func() time.Time {
-return time.Now()
-},
-}
+	// 配置 GORM 日志
+	gormConfig := &gorm.Config{
+		Logger: gormlogger.Default.LogMode(gormlogger.Silent),
+		NowFunc: func() time.Time {
+			return time.Now()
+		},
+		// 启用预编译语句缓存
+		PrepareStmt: true,
+		// 跳过默认事务（提升性能）
+		SkipDefaultTransaction: true,
+	}
 
-// 连接数据库
-db, err := gorm.Open(sqlite.Open(cfg.DSN), gormConfig)
-if err != nil {
-return nil, fmt.Errorf("failed to connect to database: %w", err)
-}
+	// 连接数据库
+	// 优化SQLite参数：
+	// - journal_mode=WAL: Write-Ahead Log模式，支持并发读写
+	// - busy_timeout=30000: 等待锁释放30秒（大幅增加）
+	// - synchronous=NORMAL: 平衡性能和安全性
+	// - cache_size=-20000: 20MB缓存（负数表示KB）
+	// - temp_store=MEMORY: 临时表在内存中
+	// - mmap_size=30000000000: 30GB内存映射
+	dsn := cfg.DSN + "?_journal_mode=WAL&_busy_timeout=30000&_synchronous=NORMAL&_cache_size=-20000&_temp_store=MEMORY&_mmap_size=30000000000"
+	db, err := gorm.Open(sqlite.Open(dsn), gormConfig)
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to database: %w", err)
+	}
 
-// 配置连接池
-sqlDB, err := db.DB()
-if err != nil {
-return nil, fmt.Errorf("failed to get database instance: %w", err)
-}
+	// 配置连接池（大幅增加以支持高并发）
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get database instance: %w", err)
+	}
 
-sqlDB.SetMaxOpenConns(cfg.MaxOpenConns)
-sqlDB.SetMaxIdleConns(cfg.MaxIdleConns)
-sqlDB.SetConnMaxLifetime(time.Duration(cfg.MaxLifetime) * time.Second)
+	// 连接池配置：支持高并发写入
+	maxOpenConns := cfg.MaxOpenConns
+	if maxOpenConns < 200 {
+		maxOpenConns = 200 // 至少200个连接
+	}
+	maxIdleConns := cfg.MaxIdleConns
+	if maxIdleConns < 100 {
+		maxIdleConns = 100 // 至少100个空闲连接
+	}
 
-logger.Sugar.Infow("Database connected successfully",
-"dsn", cfg.DSN,
-"max_open_conns", cfg.MaxOpenConns,
-"max_idle_conns", cfg.MaxIdleConns,
-)
+	sqlDB.SetMaxOpenConns(maxOpenConns)
+	sqlDB.SetMaxIdleConns(maxIdleConns)
+	sqlDB.SetConnMaxLifetime(30 * time.Minute)
+	sqlDB.SetConnMaxIdleTime(10 * time.Minute) // 空闲连接超时
 
-return &Database{db: db}, nil
-}
+	logger.Sugar.Infow("Database connected successfully",
+		"dsn", cfg.DSN,
+		"max_open_conns", maxOpenConns,
+		"max_idle_conns", maxIdleConns,
+		"wal_mode", true,
+	)
 
-// AutoMigrate 自动迁移数据库表
+	return &Database{db: db}, nil
+}// AutoMigrate 自动迁移数据库表
 func (d *Database) AutoMigrate() error {
 logger.Sugar.Info("Running database migrations...")
 
