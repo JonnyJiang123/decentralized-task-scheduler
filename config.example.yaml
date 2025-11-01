@@ -1,0 +1,30 @@
+# 服务器配置
+server:
+  port: 3000
+  host: 0.0.0.0
+  read_timeout: 30s
+  write_timeout: 30s
+  shutdown_timeout: 10s
+  enable_cors: true
+
+# 数据库配置
+database:
+  type: sqlite # sqlite 或 mysql
+  dsn: ./data/scheduler.db
+  max_open_conns: 10
+  max_idle_conns: 5
+  max_lifetime: 3600 # 秒
+
+# 调度器配置
+scheduler:
+  worker_id: "" # 留空自动生成
+  max_concurrent_tasks: 1000
+  scan_interval: 10ms
+  heartbeat_interval: 5s
+  execution_buffer_size: 1000
+
+# 日志配置
+log:
+  level: info # debug, info, warn, error
+  format: json # json 或 console
+  output_path: stdout # stdout, stderr, 或文件路径

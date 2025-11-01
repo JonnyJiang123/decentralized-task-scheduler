@@ -102,11 +102,17 @@ HTTP 客户端: net/http (标准库)
   - Raft: hashicorp/raft
 ```
 
-### 前端 (保持不变)
+### 前端 (Vue 3)
 
 ```
-现有的 index.html + TailwindCSS + Vanilla JS
-或者可选升级到 Vue 3 / React (后期优化)
+框架: Vue 3 (Composition API)
+构建: Vite
+UI 库: Element Plus / Naive UI
+状态管理: Pinia
+路由: Vue Router
+HTTP: Axios
+测试: Vitest + Vue Test Utils
+E2E 测试: Playwright
 ```
 
 ### 工具链
@@ -185,8 +191,34 @@ decentralized-task-scheduler/
 │       ├── hash.go
 │       └── time.go
 │
-├── web/                 # 前端静态文件
-│   └── index.html
+├── web/                 # 前端 Vue 3 项目
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── tsconfig.json
+│   ├── index.html
+│   ├── public/
+│   ├── src/
+│   │   ├── main.ts
+│   │   ├── App.vue
+│   │   ├── router/
+│   │   │   └── index.ts
+│   │   ├── stores/
+│   │   │   └── task.ts
+│   │   ├── views/
+│   │   │   ├── Dashboard.vue
+│   │   │   ├── Tasks.vue
+│   │   │   ├── Executions.vue
+│   │   │   └── Cluster.vue
+│   │   ├── components/
+│   │   │   ├── TaskForm.vue
+│   │   │   ├── TaskTable.vue
+│   │   │   └── ExecutionLog.vue
+│   │   ├── api/
+│   │   │   └── index.ts
+│   │   └── assets/
+│   └── tests/
+│       ├── unit/
+│       └── e2e/
 │
 ├── scripts/             # 脚本
 │   ├── build.sh
@@ -197,7 +229,7 @@ decentralized-task-scheduler/
 │   ├── docker-compose.yml
 │   └── k8s/
 │
-└── test/               # 测试
+└── test/               # Go 测试
     ├── integration/
     └── benchmark/
 ```
