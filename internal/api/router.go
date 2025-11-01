@@ -28,6 +28,11 @@ func (r *Router) Setup(engine *gin.Engine) {
 	engine.Use(middleware.Logger())
 	engine.Use(middleware.CORS())
 
+	// 静态文件服务（前端页面）
+	engine.Static("/assets", "./web/dist/assets")
+	engine.StaticFile("/", "./web/dist/index.html")
+	engine.StaticFile("/favicon.ico", "./web/dist/favicon.ico")
+
 	// API 路由组
 	api := engine.Group("/api")
 	{
