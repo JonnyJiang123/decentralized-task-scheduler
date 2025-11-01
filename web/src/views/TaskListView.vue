@@ -11,14 +11,35 @@
         <div class="card-header">
           <div class="header-title">
             <el-icon :size="24" color="#667eea"><Document /></el-icon>
-            <h2 style="margin: 0 0 0 10px">任务列表</h2>
-            <el-tag type="info" effect="plain" style="margin-left: 15px">
+            <h2 style="margin: 0 0 0 10px; font-size: 20px">任务列表</h2>
+            <el-tag type="info" effect="plain" style="margin-left: 15px; font-size: 14px">
               共 {{ store.pagination.total }} 个任务
             </el-tag>
           </div>
-          <el-button type="primary" :icon="Plus" @click="showCreate = true" round>
-            新建任务
-          </el-button>
+          <div style="display: flex; gap: 10px; align-items: center">
+            <el-input 
+              v-model="searchKeyword" 
+              placeholder="搜索任务名称..."
+              clearable
+              :prefix-icon="Search"
+              style="width: 250px"
+              @clear="handleSearch"
+              @keyup.enter="handleSearch"
+            />
+            <el-button :icon="Search" @click="handleSearch" round>搜索</el-button>
+            <el-button 
+              type="danger" 
+              :icon="Delete" 
+              @click="handleBatchDelete"
+              :disabled="selectedRows.length === 0"
+              round
+            >
+              批量删除 ({{ selectedRows.length }})
+            </el-button>
+            <el-button type="primary" :icon="Plus" @click="showCreate = true" round size="large">
+              新建任务
+            </el-button>
+          </div>
         </div>
       </template>
 
@@ -26,41 +47,44 @@
         :data="store.tasks" 
         style="width: 100%" 
         v-loading="store.loading"
-        :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold' }"
+        :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', fontSize: '15px' }"
         stripe
+        @selection-change="handleSelectionChange"
       >
+        <el-table-column type="selection" width="55" />
+        
         <el-table-column prop="name" label="任务名称" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
             <div style="display: flex; align-items: center; gap: 10px">
-              <el-icon :size="18" :color="getTypeColor(row.type)">
+              <el-icon :size="20" :color="getTypeColor(row.type)">
                 <Timer v-if="row.type === 'cron'" />
-                <Clock v-else-if="row.type === 'periodic'" />
+                <Clock v-else-if="row.type === 'interval'" />
                 <DocumentChecked v-else />
               </el-icon>
-              <strong>{{ row.name }}</strong>
+              <strong style="font-size: 15px">{{ row.name }}</strong>
             </div>
           </template>
         </el-table-column>
         
         <el-table-column prop="type" label="类型" width="120">
           <template #default="{ row }">
-            <el-tag :type="getTypeTagType(row.type)" effect="light">
+            <el-tag :type="getTypeTagType(row.type)" effect="light" size="default">
               {{ formatType(row.type) }}
             </el-tag>
           </template>
         </el-table-column>
         
-        <el-table-column prop="status" label="状态" width="100">
+        <el-table-column prop="status" label="状态" width="110">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" effect="dark" round>
+            <el-tag :type="getStatusType(row.status)" effect="dark" round size="default">
               {{ formatStatus(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
         
-        <el-table-column prop="nextRunAt" label="下次执行" width="180">
+        <el-table-column prop="nextRunAt" label="下次执行" width="190">
           <template #default="{ row }">
-            <span v-if="row.nextRunAt" style="color: #909399">
+            <span v-if="row.nextRunAt" style="color: #909399; font-size: 14px">
               <el-icon><Clock /></el-icon>
               {{ formatTime(row.nextRunAt) }}
             </span>
@@ -77,11 +101,11 @@
         <el-table-column label="操作" width="360" fixed="right">
           <template #default="{ row }">
             <el-button-group>
-              <el-button size="small" :icon="View" @click="goDetail(row.id)">详情</el-button>
-              <el-button size="small" :icon="List" @click="goHistory(row.id)">历史</el-button>
+              <el-button size="default" :icon="View" @click="goDetail(row.id)">详情</el-button>
+              <el-button size="default" :icon="List" @click="goHistory(row.id)">历史</el-button>
               <el-button 
                 v-if="row.status === 'active'" 
-                size="small" 
+                size="default" 
                 type="warning" 
                 :icon="VideoPause"
                 @click="handlePause(row.id)"
@@ -90,7 +114,7 @@
               </el-button>
               <el-button 
                 v-else-if="row.status === 'paused'" 
-                size="small" 
+                size="default" 
                 type="success" 
                 :icon="VideoPlay"
                 @click="handleResume(row.id)"
@@ -98,7 +122,7 @@
                 恢复
               </el-button>
               <el-button 
-                size="small" 
+                size="default" 
                 type="danger" 
                 :icon="Delete"
                 @click="handleDelete(row.id)"
@@ -150,7 +174,7 @@
 import { ref, onMounted } from 'vue'
 import { useTaskStore } from '@/stores/task'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Plus,
   View,
@@ -161,18 +185,21 @@ import {
   Timer,
   Clock,
   DocumentChecked,
-  Document
+  Document,
+  Search
 } from '@element-plus/icons-vue'
 import TrendStats from '@/components/TrendStats.vue'
 import TrendChart from '@/components/TrendChart.vue'
 import { executionApi } from '@/api/execution'
-import type { CreateTaskRequest, TrendStats as TrendStatsType } from '@/types'
+import type { CreateTaskRequest, TrendStats as TrendStatsType, Task } from '@/types'
 
 const router = useRouter()
 const store = useTaskStore()
 const showCreate = ref(false)
 const trendStats = ref<TrendStatsType | null>(null)
 const loadingStats = ref(false)
+const searchKeyword = ref('')
+const selectedRows = ref<Task[]>([])
 
 const createForm = ref<CreateTaskRequest>({
   name: '',
@@ -276,6 +303,52 @@ function goHistory(id: string) {
   router.push(`/tasks/${encodeURIComponent(id)}/history`)
 }
 
+function handleSearch() {
+  // 过滤任务列表
+  if (searchKeyword.value.trim()) {
+    store.tasks = store.tasks.filter(task => 
+      task.name.toLowerCase().includes(searchKeyword.value.toLowerCase())
+    )
+  } else {
+    store.loadTasks()
+  }
+}
+
+function handleSelectionChange(rows: Task[]) {
+  selectedRows.value = rows
+}
+
+async function handleBatchDelete() {
+  if (selectedRows.value.length === 0) {
+    ElMessage.warning('请先选择要删除的任务')
+    return
+  }
+  
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除选中的 ${selectedRows.value.length} 个任务吗？`,
+      '批量删除',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    
+    for (const task of selectedRows.value) {
+      await store.deleteTask(task.id)
+    }
+    
+    ElMessage.success(`成功删除 ${selectedRows.value.length} 个任务`)
+    selectedRows.value = []
+    store.loadTasks()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error('批量删除失败')
+    }
+  }
+}
+
 async function submitCreate() {
   await store.createTask(createForm.value)
   showCreate.value = false
@@ -306,3 +379,54 @@ async function handleDelete(id: string) {
   await store.deleteTask(id)
 }
 </script>
+
+<style scoped>
+.task-list-container {
+  max-width: 100%;
+}
+
+.task-card {
+  border-radius: 12px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+
+.header-title {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 300px;
+}
+
+:deep(.el-button) {
+  font-size: 15px;
+  padding: 10px 20px;
+}
+
+:deep(.el-input__inner) {
+  font-size: 15px;
+}
+
+:deep(.el-table) {
+  font-size: 15px;
+}
+
+:deep(.el-table td) {
+  padding: 14px 0;
+}
+
+:deep(.el-pagination) {
+  font-size: 15px;
+}
+
+:deep(.el-tag) {
+  font-size: 14px;
+  padding: 4px 12px;
+}
+</style>

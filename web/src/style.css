@@ -1,7 +1,8 @@
 :root {
   font-family: 'Segoe UI', system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
+  line-height: 1.6;
   font-weight: 400;
+  font-size: 16px;
 
   color-scheme: light;
   color: #2c3e50;
@@ -60,12 +61,13 @@ html {
 
 /* 表格优化 */
 .el-table {
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .el-table__header th {
   background-color: #f5f7fa !important;
   font-weight: 600;
+  font-size: 15px;
 }
 
 .el-table__row {

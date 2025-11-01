@@ -16,22 +16,22 @@
         :default-active="$route.path"
         mode="horizontal"
         background-color="transparent"
-        text-color="rgba(255, 255, 255, 0.9)"
+        text-color="rgba(255, 255, 255, 0.95)"
         active-text-color="#ffd04b"
         router
-        style="margin-left: auto; flex: none; border: none"
+        style="margin-left: auto; flex: none; border: none; font-size: 16px"
       >
-        <el-menu-item index="/tasks" style="border-radius: 8px; margin: 0 5px">
+        <el-menu-item index="/tasks" style="border-radius: 8px; margin: 0 5px; font-weight: 500">
           <el-icon><Document /></el-icon>
-          <span style="margin-left: 5px">任务管理</span>
+          <span style="margin-left: 8px; font-size: 16px">任务管理</span>
         </el-menu-item>
-        <el-menu-item index="/executions" style="border-radius: 8px; margin: 0 5px">
+        <el-menu-item index="/executions" style="border-radius: 8px; margin: 0 5px; font-weight: 500">
           <el-icon><List /></el-icon>
-          <span style="margin-left: 5px">执行记录</span>
+          <span style="margin-left: 8px; font-size: 16px">执行记录</span>
         </el-menu-item>
-        <el-menu-item index="/metrics" style="border-radius: 8px; margin: 0 5px">
-          <el-icon><Monitor /></el-icon>
-          <span style="margin-left: 5px">系统监控</span>
+        <el-menu-item index="/metrics" style="border-radius: 8px; margin: 0 5px; font-weight: 500; background-color: rgba(255, 208, 75, 0.2)">
+          <el-icon style="color: #ffd04b"><Monitor /></el-icon>
+          <span style="margin-left: 8px; font-size: 16px; color: #ffd04b">系统监控</span>
         </el-menu-item>
       </el-menu>
     </el-header>
