@@ -1,41 +1,41 @@
 <template>
   <el-container style="height: 100vh">
-    <el-header style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; display: flex; align-items: center; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); padding: 0 30px">
-      <div style="display: flex; align-items: center; gap: 15px">
-        <el-icon :size="32" style="color: #ffd04b">
+    <el-header style="background: #001529; color: white; display: flex; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1); padding: 0 30px; height: 60px">
+      <div style="display: flex; align-items: center; gap: 12px">
+        <el-icon :size="28" style="color: #1890ff">
           <DataBoard />
         </el-icon>
-        <h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: 0.5px">
+        <h1 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0.5px; color: white">
           任务调度系统
         </h1>
-        <el-tag type="success" effect="dark" size="small" style="margin-left: 10px">
+        <el-tag type="success" effect="plain" size="small" style="margin-left: 8px; border-color: #52c41a; color: #52c41a">
           v1.0.0
         </el-tag>
       </div>
       <el-menu
         :default-active="$route.path"
         mode="horizontal"
-        background-color="transparent"
-        text-color="rgba(255, 255, 255, 0.95)"
-        active-text-color="#ffd04b"
+        background-color="#001529"
+        text-color="rgba(255, 255, 255, 0.85)"
+        active-text-color="#1890ff"
         router
-        style="margin-left: auto; flex: none; border: none; font-size: 16px"
+        style="margin-left: auto; flex: none; border: none; font-size: 14px"
       >
-        <el-menu-item index="/tasks" style="border-radius: 8px; margin: 0 5px; font-weight: 500">
-          <el-icon><Document /></el-icon>
-          <span style="margin-left: 8px; font-size: 16px">任务管理</span>
+        <el-menu-item index="/tasks" style="margin: 0 4px; height: 60px; line-height: 60px">
+          <el-icon :size="16"><Document /></el-icon>
+          <span style="margin-left: 6px; font-size: 14px">任务管理</span>
         </el-menu-item>
-        <el-menu-item index="/executions" style="border-radius: 8px; margin: 0 5px; font-weight: 500">
-          <el-icon><List /></el-icon>
-          <span style="margin-left: 8px; font-size: 16px">执行记录</span>
+        <el-menu-item index="/executions" style="margin: 0 4px; height: 60px; line-height: 60px">
+          <el-icon :size="16"><List /></el-icon>
+          <span style="margin-left: 6px; font-size: 14px">执行记录</span>
         </el-menu-item>
-        <el-menu-item index="/metrics" style="border-radius: 8px; margin: 0 5px; font-weight: 500; background-color: rgba(255, 208, 75, 0.2)">
-          <el-icon style="color: #ffd04b"><Monitor /></el-icon>
-          <span style="margin-left: 8px; font-size: 16px; color: #ffd04b">系统监控</span>
+        <el-menu-item index="/metrics" style="margin: 0 4px; height: 60px; line-height: 60px">
+          <el-icon :size="16"><Monitor /></el-icon>
+          <span style="margin-left: 6px; font-size: 14px">系统监控</span>
         </el-menu-item>
       </el-menu>
     </el-header>
-    <el-main style="background: #f5f7fa; padding: 20px">
+    <el-main style="background: #f0f2f5; padding: 24px">
       <router-view />
     </el-main>
   </el-container>
@@ -59,13 +59,17 @@ body {
 
 /* 美化菜单项hover效果 */
 .el-menu--horizontal .el-menu-item:hover {
-  background-color: rgba(255, 255, 255, 0.1) !important;
-  transition: all 0.3s;
+  background-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .el-menu--horizontal .el-menu-item.is-active {
-  background-color: rgba(255, 208, 75, 0.2) !important;
-  transition: all 0.3s;
+  border-bottom: 2px solid #1890ff !important;
+  background-color: rgba(24, 144, 255, 0.1) !important;
+}
+
+.el-menu--horizontal .el-menu-item {
+  border-bottom: 2px solid transparent;
+  transition: all 0.3s ease;
 }
 </style>
 

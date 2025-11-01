@@ -1,22 +1,22 @@
 <template>
-  <el-card shadow="hover" style="border-radius: 12px">
+  <el-card shadow="never" style="border-radius: 4px; border: 1px solid #e8e8e8">
     <template #header>
       <el-row justify="space-between" align="middle">
         <el-col :span="12">
-          <span style="font-weight: bold; font-size: 18px">
-            <el-icon style="margin-right: 8px; vertical-align: middle" :size="20"><Document /></el-icon>
+          <span style="font-weight: 600; font-size: 16px; color: #333">
+            <el-icon style="margin-right: 8px; vertical-align: middle" :size="20" color="#1890ff"><Document /></el-icon>
             执行记录
           </span>
         </el-col>
         <el-col :span="12" style="text-align: right">
-          <el-button type="primary" :icon="Refresh" @click="executionStore.loadStats()" round>刷新统计</el-button>
-          <el-button type="warning" :icon="Delete" @click="showCleanup = true" round>清理旧记录</el-button>
+          <el-button type="primary" :icon="Refresh" @click="executionStore.loadStats()">刷新统计</el-button>
+          <el-button type="warning" :icon="Delete" @click="showCleanup = true">清理旧记录</el-button>
         </el-col>
       </el-row>
     </template>
 
     <!-- 统计卡片 -->
-    <el-row :gutter="20" style="margin-bottom: 20px" v-if="executionStore.stats">
+    <el-row :gutter="16" style="margin-bottom: 24px" v-if="executionStore.stats">
       <el-col :span="6">
         <el-card shadow="hover" class="stat-card stat-primary">
           <el-statistic title="总执行次数" :value="executionStore.stats.totalExecutions">
@@ -61,26 +61,26 @@
         <el-input v-model="filterTaskId" placeholder="输入任务 ID" clearable :prefix-icon="Search" style="width: 200px" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" :icon="Search" @click="handleFilter" round>筛选</el-button>
-        <el-button :icon="RefreshLeft" @click="handleReset" round>重置</el-button>
+        <el-button type="primary" :icon="Search" @click="handleFilter">筛选</el-button>
+        <el-button :icon="RefreshLeft" @click="handleReset">重置</el-button>
       </el-form-item>
     </el-form>
 
     <!-- 执行记录表格 -->
     <el-table
       :data="executionStore.executions"
-      style="width: 100%; border-radius: 8px; overflow: hidden"
+      style="width: 100%"
       v-loading="executionStore.loading"
       stripe
-      :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold' }"
+      :header-cell-style="{ background: '#fafafa', color: '#333', fontWeight: '600', fontSize: '14px' }"
     >
       <el-table-column prop="id" label="ID" width="80" />
       <el-table-column prop="taskId" label="任务 ID" width="120" show-overflow-tooltip />
       <el-table-column prop="taskName" label="任务名称" width="150" show-overflow-tooltip />
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="row.success ? 'success' : 'danger'" effect="light" round>
-            <el-icon style="margin-right: 4px" :size="14">
+          <el-tag :type="row.success ? 'success' : 'danger'" effect="plain" size="small">
+            <el-icon style="margin-right: 4px" :size="12">
               <CircleCheck v-if="row.success" />
               <CircleClose v-else />
             </el-icon>
@@ -90,17 +90,17 @@
       </el-table-column>
       <el-table-column label="开始时间" width="180">
         <template #default="{ row }">
-          <el-text type="info">{{ formatTimestamp(row.startTime) }}</el-text>
+          <el-text type="info" size="small">{{ formatTimestamp(row.startTime) }}</el-text>
         </template>
       </el-table-column>
       <el-table-column label="结束时间" width="180">
         <template #default="{ row }">
-          <el-text type="info">{{ formatTimestamp(row.endTime) }}</el-text>
+          <el-text type="info" size="small">{{ formatTimestamp(row.endTime) }}</el-text>
         </template>
       </el-table-column>
       <el-table-column label="耗时" width="100">
         <template #default="{ row }">
-          <el-tag :type="getDurationTagType(row.duration)" effect="plain" size="small" round>
+          <el-tag :type="getDurationTagType(row.duration)" effect="plain" size="small">
             {{ row.duration }} ms
           </el-tag>
         </template>
@@ -109,7 +109,7 @@
       <el-table-column prop="error" label="错误信息" show-overflow-tooltip />
       <el-table-column label="操作" width="100" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" size="small" :icon="View" @click="showDetail(row)" round>详情</el-button>
+          <el-button type="primary" size="small" :icon="View" @click="showDetail(row)">详情</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -121,7 +121,7 @@
       :total="executionStore.pagination.total"
       :page-sizes="[20, 50, 100]"
       layout="total, sizes, prev, pager, next, jumper"
-      style="margin-top: 20px; justify-content: center"
+      style="margin-top: 24px; justify-content: center"
       background
       @current-change="handlePageChange"
       @size-change="handleSizeChange"
@@ -285,80 +285,56 @@ async function handleCleanup() {
 
 <style scoped>
 .stat-card {
-  border-radius: 12px;
+  border-radius: 4px;
   transition: all 0.3s ease;
-  border-left: 4px solid transparent;
+  border: 1px solid #e8e8e8;
 }
 
 .stat-card:hover {
-  transform: translateY(-4px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
 .stat-primary {
-  border-left-color: #409eff;
-}
-
-.stat-primary:hover {
-  box-shadow: 0 8px 16px rgba(64, 158, 255, 0.2);
+  border-left: 3px solid #1890ff;
 }
 
 .stat-success {
-  border-left-color: #67c23a;
-}
-
-.stat-success:hover {
-  box-shadow: 0 8px 16px rgba(103, 194, 58, 0.2);
+  border-left: 3px solid #52c41a;
 }
 
 .stat-danger {
-  border-left-color: #f56c6c;
-}
-
-.stat-danger:hover {
-  box-shadow: 0 8px 16px rgba(245, 108, 108, 0.2);
+  border-left: 3px solid #f5222d;
 }
 
 .stat-warning {
-  border-left-color: #e6a23c;
-}
-
-.stat-warning:hover {
-  box-shadow: 0 8px 16px rgba(230, 162, 60, 0.2);
+  border-left: 3px solid #faad14;
 }
 
 pre {
-  background: #f5f7fa;
+  background: #f5f5f5;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   overflow-x: auto;
   max-height: 300px;
   font-family: 'Courier New', monospace;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .error-pre {
-  background: #fef0f0;
-  color: #f56c6c;
-  border: 1px solid #fde2e2;
+  background: #fff1f0;
+  color: #cf1322;
+  border: 1px solid #ffa39e;
 }
 
 .response-pre {
-  background: #f0f9ff;
-  color: #409eff;
-  border: 1px solid #d9ecff;
-}
-
-.detail-dialog :deep(.el-dialog__body) {
-  padding: 20px;
+  background: #e6f7ff;
+  color: #0050b3;
+  border: 1px solid #91d5ff;
 }
 
 :deep(.el-pagination) {
   display: flex;
   justify-content: center;
-}
-
-:deep(.el-table__row:hover) {
-  background-color: #f5f7fa;
 }
 </style>

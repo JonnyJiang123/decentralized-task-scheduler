@@ -6,37 +6,36 @@
     <!-- 趋势图表 -->
     <TrendChart :stats="trendStats" :loading="loadingStats" style="margin-bottom: 20px" />
 
-    <el-card class="task-card" shadow="hover">
+    <el-card class="task-card" shadow="never">
       <template #header>
         <div class="card-header">
           <div class="header-title">
-            <el-icon :size="24" color="#667eea"><Document /></el-icon>
-            <h2 style="margin: 0 0 0 10px; font-size: 20px">任务列表</h2>
-            <el-tag type="info" effect="plain" style="margin-left: 15px; font-size: 14px">
+            <el-icon :size="20" color="#1890ff"><Document /></el-icon>
+            <h2 style="margin: 0 0 0 10px; font-size: 16px; font-weight: 600; color: #333">任务列表</h2>
+            <el-tag type="info" effect="plain" style="margin-left: 12px; font-size: 13px">
               共 {{ store.pagination.total }} 个任务
             </el-tag>
           </div>
-          <div style="display: flex; gap: 10px; align-items: center">
+          <div style="display: flex; gap: 12px; align-items: center">
             <el-input 
               v-model="searchKeyword" 
               placeholder="搜索任务名称..."
               clearable
               :prefix-icon="Search"
-              style="width: 250px"
+              style="width: 220px"
               @clear="handleSearch"
               @keyup.enter="handleSearch"
             />
-            <el-button :icon="Search" @click="handleSearch" round>搜索</el-button>
+            <el-button :icon="Search" @click="handleSearch">搜索</el-button>
             <el-button 
               type="danger" 
               :icon="Delete" 
               @click="handleBatchDelete"
               :disabled="selectedRows.length === 0"
-              round
             >
               批量删除 ({{ selectedRows.length }})
             </el-button>
-            <el-button type="primary" :icon="Plus" @click="showCreate = true" round size="large">
+            <el-button type="primary" :icon="Plus" @click="showCreate = true">
               新建任务
             </el-button>
           </div>
@@ -47,7 +46,7 @@
         :data="store.tasks" 
         style="width: 100%" 
         v-loading="store.loading"
-        :header-cell-style="{ background: '#f5f7fa', color: '#606266', fontWeight: 'bold', fontSize: '15px' }"
+        :header-cell-style="{ background: '#fafafa', color: '#333', fontWeight: '600', fontSize: '14px' }"
         stripe
         @selection-change="handleSelectionChange"
       >
@@ -55,57 +54,57 @@
         
         <el-table-column prop="name" label="任务名称" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
-            <div style="display: flex; align-items: center; gap: 10px">
-              <el-icon :size="20" :color="getTypeColor(row.type)">
+            <div style="display: flex; align-items: center; gap: 8px">
+              <el-icon :size="16" :color="getTypeColor(row.type)">
                 <Timer v-if="row.type === 'cron'" />
                 <Clock v-else-if="row.type === 'interval'" />
                 <DocumentChecked v-else />
               </el-icon>
-              <strong style="font-size: 15px">{{ row.name }}</strong>
+              <span style="font-size: 14px; color: #333">{{ row.name }}</span>
             </div>
           </template>
         </el-table-column>
         
-        <el-table-column prop="type" label="类型" width="120">
+        <el-table-column prop="type" label="类型" width="110">
           <template #default="{ row }">
-            <el-tag :type="getTypeTagType(row.type)" effect="light" size="default">
+            <el-tag :type="getTypeTagType(row.type)" effect="plain" size="small">
               {{ formatType(row.type) }}
             </el-tag>
           </template>
         </el-table-column>
         
-        <el-table-column prop="status" label="状态" width="110">
+        <el-table-column prop="status" label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="getStatusType(row.status)" effect="dark" round size="default">
+            <el-tag :type="getStatusType(row.status)" effect="plain" size="small">
               {{ formatStatus(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
         
-        <el-table-column prop="nextRunAt" label="下次执行" width="190">
+        <el-table-column prop="nextRunAt" label="下次执行" width="180">
           <template #default="{ row }">
-            <span v-if="row.nextRunAt" style="color: #909399; font-size: 14px">
-              <el-icon><Clock /></el-icon>
+            <span v-if="row.nextRunAt" style="color: #666; font-size: 13px">
+              <el-icon :size="14"><Clock /></el-icon>
               {{ formatTime(row.nextRunAt) }}
             </span>
-            <span v-else style="color: #c0c4cc">-</span>
+            <span v-else style="color: #bbb">-</span>
           </template>
         </el-table-column>
         
-        <el-table-column prop="executionCount" label="执行次数" width="110" align="center">
+        <el-table-column prop="executionCount" label="执行次数" width="100" align="center">
           <template #default="{ row }">
-            <el-tag type="info" effect="plain" round>{{ row.executionCount }}</el-tag>
+            <el-tag type="info" effect="plain" size="small">{{ row.executionCount }}</el-tag>
           </template>
         </el-table-column>
         
-        <el-table-column label="操作" width="360" fixed="right">
+        <el-table-column label="操作" width="340" fixed="right">
           <template #default="{ row }">
             <el-button-group>
-              <el-button size="default" :icon="View" @click="goDetail(row.id)">详情</el-button>
-              <el-button size="default" :icon="List" @click="goHistory(row.id)">历史</el-button>
+              <el-button size="small" :icon="View" @click="goDetail(row.id)">详情</el-button>
+              <el-button size="small" :icon="List" @click="goHistory(row.id)">历史</el-button>
               <el-button 
                 v-if="row.status === 'active'" 
-                size="default" 
+                size="small" 
                 type="warning" 
                 :icon="VideoPause"
                 @click="handlePause(row.id)"
@@ -114,7 +113,7 @@
               </el-button>
               <el-button 
                 v-else-if="row.status === 'paused'" 
-                size="default" 
+                size="small" 
                 type="success" 
                 :icon="VideoPlay"
                 @click="handleResume(row.id)"
@@ -122,7 +121,7 @@
                 恢复
               </el-button>
               <el-button 
-                size="default" 
+                size="small" 
                 type="danger" 
                 :icon="Delete"
                 @click="handleDelete(row.id)"
@@ -134,7 +133,7 @@
         </el-table-column>
       </el-table>
       
-      <div style="margin-top: 20px; display: flex; justify-content: center">
+      <div style="margin-top: 24px; display: flex; justify-content: center">
         <el-pagination
           v-model:current-page="store.pagination.page"
           v-model:page-size="store.pagination.pageSize"
@@ -386,7 +385,8 @@ async function handleDelete(id: string) {
 }
 
 .task-card {
-  border-radius: 12px;
+  border-radius: 4px;
+  border: 1px solid #e8e8e8;
 }
 
 .card-header {
@@ -394,7 +394,7 @@ async function handleDelete(id: string) {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 15px;
+  gap: 16px;
 }
 
 .header-title {
@@ -405,28 +405,38 @@ async function handleDelete(id: string) {
 }
 
 :deep(.el-button) {
-  font-size: 15px;
-  padding: 10px 20px;
+  font-size: 14px;
+  padding: 8px 15px;
+}
+
+:deep(.el-button--small) {
+  padding: 5px 12px;
+  font-size: 13px;
 }
 
 :deep(.el-input__inner) {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 :deep(.el-table) {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 :deep(.el-table td) {
-  padding: 14px 0;
+  padding: 12px 0;
 }
 
 :deep(.el-pagination) {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 :deep(.el-tag) {
-  font-size: 14px;
-  padding: 4px 12px;
+  font-size: 13px;
+  padding: 3px 8px;
+}
+
+:deep(.el-card__header) {
+  background-color: #fafafa;
+  border-bottom: 1px solid #e8e8e8;
 }
 </style>

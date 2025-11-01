@@ -1,20 +1,20 @@
 <template>
-  <el-card shadow="hover" style="border-radius: 12px">
+  <el-card shadow="never" style="border-radius: 4px; border: 1px solid #e8e8e8">
     <template #header>
       <div style="display: flex; justify-content: space-between; align-items: center">
-        <span style="font-weight: bold; font-size: 18px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent">
-          <el-icon style="margin-right: 8px; vertical-align: middle"><Monitor /></el-icon>
+        <span style="font-weight: 600; font-size: 16px; color: #333">
+          <el-icon style="margin-right: 8px; vertical-align: middle" :size="20" color="#1890ff"><Monitor /></el-icon>
           系统监控
         </span>
-        <el-button type="primary" :icon="Refresh" @click="loadMetrics" :loading="loading" round>刷新</el-button>
+        <el-button type="primary" :icon="Refresh" @click="loadMetrics" :loading="loading">刷新</el-button>
       </div>
     </template>
 
     <div v-if="metrics">
       <!-- 基础信息 -->
-      <el-descriptions :column="3" border style="margin-bottom: 20px; border-radius: 8px; overflow: hidden">
+      <el-descriptions :column="3" border style="margin-bottom: 20px; border-radius: 4px; overflow: hidden">
         <el-descriptions-item label="Worker ID">
-          <el-tag v-if="metrics.workerId" type="primary" effect="light" round>{{ metrics.workerId }}</el-tag>
+          <el-tag v-if="metrics.workerId" type="primary" effect="plain" size="small">{{ metrics.workerId }}</el-tag>
           <el-text v-else type="info">未配置</el-text>
         </el-descriptions-item>
         <el-descriptions-item label="实例名称">
@@ -26,7 +26,7 @@
       </el-descriptions>
 
       <!-- 资源使用 -->
-      <el-row :gutter="20" style="margin-bottom: 20px">
+      <el-row :gutter="16" style="margin-bottom: 20px">
         <el-col :span="8">
           <el-card shadow="hover" class="metric-card">
             <el-statistic title="CPU 使用率" :value="metrics.cpuUsage" :precision="2" suffix="%" />
@@ -158,8 +158,8 @@
             :stroke-width="16"
           >
             <template #default="{ percentage }">
-              <span style="font-size: 32px; font-weight: bold; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent">{{ percentage }}%</span>
-              <div style="font-size: 14px; color: #909399; margin-top: 8px">
+              <span style="font-size: 28px; font-weight: 600; color: #1890ff">{{ percentage }}%</span>
+              <div style="font-size: 13px; color: #999; margin-top: 8px">
                 {{ metrics.successCount }} / {{ metrics.totalExecutions }}
               </div>
             </template>
@@ -295,68 +295,53 @@ onUnmounted(() => {
 <style scoped>
 :deep(.el-statistic__head) {
   font-size: 14px;
-  color: #909399;
+  color: #666;
 }
 
 :deep(.el-statistic__content) {
   font-size: 24px;
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .metric-card {
-  border-radius: 12px;
+  border-radius: 4px;
   transition: all 0.3s ease;
+  border: 1px solid #e8e8e8;
 }
 
 .metric-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 16px rgba(102, 126, 234, 0.15);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
 .stat-card {
-  border-radius: 12px;
+  border-radius: 4px;
   transition: all 0.3s ease;
-  border-left: 4px solid transparent;
+  border: 1px solid #e8e8e8;
 }
 
 .stat-card:hover {
-  transform: translateY(-4px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
 }
 
 .stat-primary {
-  border-left-color: #409eff;
-}
-
-.stat-primary:hover {
-  box-shadow: 0 8px 16px rgba(64, 158, 255, 0.2);
+  border-left: 3px solid #1890ff;
 }
 
 .stat-success {
-  border-left-color: #67c23a;
-}
-
-.stat-success:hover {
-  box-shadow: 0 8px 16px rgba(103, 194, 58, 0.2);
+  border-left: 3px solid #52c41a;
 }
 
 .stat-danger {
-  border-left-color: #f56c6c;
-}
-
-.stat-danger:hover {
-  box-shadow: 0 8px 16px rgba(245, 108, 108, 0.2);
+  border-left: 3px solid #f5222d;
 }
 
 .stat-warning {
-  border-left-color: #e6a23c;
-}
-
-.stat-warning:hover {
-  box-shadow: 0 8px 16px rgba(230, 162, 60, 0.2);
+  border-left: 3px solid #faad14;
 }
 
 .success-rate-card {
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+  border-radius: 4px;
+  background: #fafafa;
+  border: 1px solid #e8e8e8;
 }
 </style>
