@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    {
+      "id": "node-1",
+      "address": "http://localhost:8081"
+    },
+    {
+      "id": "node-2",
+      "address": "http://localhost:8082"
+    },
+    {
+      "id": "node-3",
+      "address": "http://localhost:8083"
+    }
+  ]
+}

@@ -1,69 +1,74 @@
 #!/usr/bin/env bash
-# 集群模式启动示例 - 3节点集群
+# Start a 3-node Raft cluster in Go
 
-# 终止所有后台进程
+# Cleanup function to stop all nodes
 cleanup() {
   echo ""
-  echo "🛑 停止所有节点..."
+  echo "🛑 Stopping all nodes..."
   kill $(jobs -p) 2>/dev/null
   wait
-  echo "✅ 已停止"
+  echo "✅ Stopped"
   exit 0
 }
 
 trap cleanup SIGINT SIGTERM
 
-echo "🌐 启动3节点集群模式"
+echo "🌐 Starting 3-node Raft cluster"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 
-# 启动节点 1
-echo "📡 启动 node-1 (Leader候选) ..."
-bun run start.ts \
-  --mode cluster \
-  --config ./cluster.config.json \
-  --node-id node-1 \
-  --port 3000 \
-  --raft-port 3100 \
-  --enable-raft \
-  --log-level info &
+# Build the scheduler
+echo "� Building scheduler..."
+go build -o bin/scheduler cmd/scheduler/main.go
+
+if [ $? -ne 0 ]; then
+  echo "❌ Build failed!"
+  exit 1
+fi
+
+# Create data directories
+for node in node-1 node-2 node-3; do
+  mkdir -p data/cluster/$node
+done
+
+# Start node 1
+echo "📡 Starting node-1 (port 8081)..."
+NODE_ID=node-1 HTTP_PORT=8081 DATA_DIR=data/cluster/node-1 \
+  CLUSTER_MODE=true CLUSTER_CONFIG=cluster.config.json \
+  ./bin/scheduler &
 
 sleep 2
 
-# 启动节点 2
-echo "📡 启动 node-2 ..."
-bun run start.ts \
-  --mode cluster \
-  --config ./cluster.config.json \
-  --node-id node-2 \
-  --port 3001 \
-  --raft-port 3101 \
-  --enable-raft \
-  --log-level info &
+# Start node 2
+echo "📡 Starting node-2 (port 8082)..."
+NODE_ID=node-2 HTTP_PORT=8082 DATA_DIR=data/cluster/node-2 \
+  CLUSTER_MODE=true CLUSTER_CONFIG=cluster.config.json \
+  ./bin/scheduler &
 
 sleep 2
 
-# 启动节点 3
-echo "📡 启动 node-3 ..."
-bun run start.ts \
-  --mode cluster \
-  --config ./cluster.config.json \
-  --node-id node-3 \
-  --port 3002 \
-  --raft-port 3102 \
-  --enable-raft \
-  --log-level info &
+# Start node 3
+echo "📡 Starting node-3 (port 8083)..."
+NODE_ID=node-3 HTTP_PORT=8083 DATA_DIR=data/cluster/node-3 \
+  CLUSTER_MODE=true CLUSTER_CONFIG=cluster.config.json \
+  ./bin/scheduler &
 
 echo ""
-echo "✅ 所有节点已启动"
+echo "✅ All nodes started"
 echo ""
-echo "访问地址:"
-echo "  Node 1: http://localhost:3000/ui"
-echo "  Node 2: http://localhost:3001/ui"
-echo "  Node 3: http://localhost:3002/ui"
+echo "Access URLs:"
+echo "  Node 1: http://localhost:8081"
+echo "  Node 2: http://localhost:8082"
+echo "  Node 3: http://localhost:8083"
 echo ""
-echo "按 Ctrl+C 停止所有节点"
+echo "Check Raft status:"
+echo "  curl http://localhost:8081/raft/status"
+echo "  curl http://localhost:8082/raft/status"
+echo "  curl http://localhost:8083/raft/status"
+echo ""
+echo "Press Ctrl+C to stop all nodes"
 echo ""
 
-# 等待所有后台进程
+# Wait for all background processes
 wait
+

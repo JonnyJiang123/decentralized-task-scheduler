@@ -12,6 +12,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/api"
+	"github.com/jonnyjiang/decentralized-task-scheduler/internal/cluster"
+	"github.com/jonnyjiang/decentralized-task-scheduler/internal/cluster/raft"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/config"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/repository"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/scheduler"
@@ -37,10 +39,13 @@ func main() {
 
 	// 解析命令行参数
 	var (
-		configPath = flag.String("config", "", "配置文件路径")
-		port       = flag.Int("port", 0, "HTTP 服务端口")
-		logLevel   = flag.String("log-level", "", "日志级别 (debug|info|warn|error)")
-		version    = flag.Bool("version", false, "显示版本信息")
+		configPath    = flag.String("config", "", "配置文件路径")
+		port          = flag.Int("port", 0, "HTTP 服务端口")
+		logLevel      = flag.String("log-level", "", "日志级别 (debug|info|warn|error)")
+		version       = flag.Bool("version", false, "显示版本信息")
+		clusterMode   = flag.Bool("cluster", false, "启用集群模式")
+		nodeID        = flag.String("node-id", "", "节点 ID (集群模式必需)")
+		clusterConfig = flag.String("cluster-config", "cluster.config.json", "集群配置文件路径")
 	)
 	flag.Parse()
 
@@ -65,6 +70,28 @@ func main() {
 		cfg.Log.Level = *logLevel
 	}
 
+	// 环境变量覆盖（用于容器化部署）
+	if envPort := os.Getenv("HTTP_PORT"); envPort != "" {
+		var httpPort int
+		if _, err := fmt.Sscanf(envPort, "%d", &httpPort); err == nil {
+			cfg.Server.Port = httpPort
+		}
+	}
+	if envNodeID := os.Getenv("NODE_ID"); envNodeID != "" {
+		*nodeID = envNodeID
+	}
+	if envClusterMode := os.Getenv("CLUSTER_MODE"); envClusterMode == "true" {
+		*clusterMode = true
+	}
+	if envClusterConfig := os.Getenv("CLUSTER_CONFIG"); envClusterConfig != "" {
+		*clusterConfig = envClusterConfig
+	}
+
+	// 集群模式验证
+	if *clusterMode && *nodeID == "" {
+		fmt.Fprintf(os.Stderr, "Cluster mode requires --node-id or NODE_ID environment variable\n")
+		os.Exit(1)
+	}
 	// 验证配置
 	if err := cfg.Validate(); err != nil {
 		fmt.Fprintf(os.Stderr, "Invalid config: %v\n", err)
@@ -124,6 +151,37 @@ func main() {
 	}
 	defer taskScheduler.Stop()
 
+	// 初始化集群管理器（如果启用）
+	var clusterMgr *cluster.Manager
+	if *clusterMode {
+		logger.Info("Initializing cluster mode",
+			zap.String("node_id", *nodeID),
+			zap.String("cluster_config", *clusterConfig),
+		)
+
+		// 加载集群配置
+		clusterCfg := cluster.ManagerConfig{
+			NodeID:              *nodeID,
+			ConfigPath:          *clusterConfig,
+			ElectionTimeoutMin:  150 * time.Millisecond,
+			ElectionTimeoutMax:  300 * time.Millisecond,
+			HeartbeatInterval:   50 * time.Millisecond,
+		}
+
+		clusterMgr, err = cluster.NewManager(clusterCfg)
+		if err != nil {
+			logger.Fatal("Failed to create cluster manager", zap.Error(err))
+		}
+
+		// 启动集群管理器
+		if err := clusterMgr.Start(); err != nil {
+			logger.Fatal("Failed to start cluster manager", zap.Error(err))
+		}
+		defer clusterMgr.Stop()
+
+		logger.Info("Cluster manager started", zap.String("node_id", *nodeID))
+	}
+
 	// 设置 Gin 模式
 	if cfg.Log.Level == "debug" {
 		gin.SetMode(gin.DebugMode)
@@ -137,6 +195,13 @@ func main() {
 	// 配置路由（传入调度器实例和workerID）
 	router := api.NewRouter(taskRepo, execRepo, taskScheduler, cfg.Scheduler.WorkerID)
 	router.Setup(engine)
+
+	// 如果启用集群模式，注册 Raft 路由
+	if *clusterMode && clusterMgr != nil {
+		raftHandler := raft.NewHTTPHandler(clusterMgr.GetRaftNode())
+		raftHandler.RegisterRoutes(engine)
+		logger.Info("Raft HTTP routes registered")
+	}
 
 	// 创建 HTTP 服务器（高性能配置）
 	server := &http.Server{

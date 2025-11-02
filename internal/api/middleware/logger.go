@@ -16,13 +16,28 @@ func Logger() gin.HandlerFunc {
 		// 处理请求
 		c.Next()
 
+		path := c.Request.URL.Path
+		
+		// Skip logging for Raft internal heartbeat requests
+		// These happen every ~50ms and create too much noise
+		if path == "/raft/append" && c.Request.Method == "POST" {
+			return
+		}
+		
+		// Log vote requests only if they fail (election events are important)
+		if path == "/raft/vote" && c.Request.Method == "POST" {
+			if c.Writer.Status() == 200 {
+				return // Skip successful vote requests (normal heartbeat)
+			}
+		}
+
 		// 计算耗时
 		latency := time.Since(startTime)
 		
 		// 记录日志
 		logger.Logger.Info("HTTP Request",
 			zap.String("method", c.Request.Method),
-			zap.String("path", c.Request.URL.Path),
+			zap.String("path", path),
 			zap.String("query", c.Request.URL.RawQuery),
 			zap.Int("status", c.Writer.Status()),
 			zap.Duration("latency", latency),
