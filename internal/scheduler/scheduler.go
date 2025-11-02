@@ -118,8 +118,8 @@ func NewScheduler(
 		taskRepo,
 		s.timeWheel,
 		1*time.Hour,  // 加载未来1小时的任务
-		2*time.Second, // 每2秒重新加载（测试用）
-		10000,        // 每批加载1万条
+		2*time.Second, // 每2秒重新加载
+		50000,        // 每批加载5万条（性能测试需要）
 		s.isTaskRunning, // 传入检查函数，防止重复加载正在执行的任务
 	)
 
@@ -311,8 +311,12 @@ func (s *Scheduler) loadTaskByID(ctx context.Context, taskID string) (*model.Tas
 func (s *Scheduler) timeWheelLoop() {
 	defer s.wg.Done()
 
-	// 每秒检查一次时间轮
-	ticker := time.NewTicker(1 * time.Second)
+	// 使用配置的tick间隔（而不是硬编码1秒）
+	tickInterval := s.cfg.TimeWheelTickInterval
+	if tickInterval <= 0 {
+		tickInterval = 50 * time.Millisecond
+	}
+	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
 
 	for {
@@ -558,8 +562,15 @@ func (s *Scheduler) executeTask(task *model.Task) {
 				}
 			}
 		} else {
-			// 一次性任务：执行完成，保留在索引中防止重复加载
-			logger.Sugar.Infow("One-time task completed, keeping in index to prevent reload",
+			// 一次性任务：执行完成，也需要删除索引
+			if s.useTimeWheel {
+				s.timeWheel.RemoveTaskFromIndex(task.ID)
+			}
+			// 同时从TaskLoader的已加载集合中移除，允许重新加载（如果需要）
+			if s.taskLoader != nil {
+				s.taskLoader.RemoveLoadedTask(task.ID)
+			}
+			logger.Sugar.Debugw("One-time task completed, removed from index",
 				"task_id", task.ID,
 				"type", task.Type,
 			)

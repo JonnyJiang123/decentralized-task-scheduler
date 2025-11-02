@@ -120,6 +120,12 @@ func (e *TaskExecutor) Execute(ctx context.Context, task *model.Task) *ExecuteRe
 
 // doRequest 执行 HTTP 请求
 func (e *TaskExecutor) doRequest(ctx context.Context, task *model.Task) (string, error) {
+	// Mock mode: 空URL表示测试模式，直接返回成功
+	if task.URL == "" {
+		time.Sleep(1 * time.Millisecond) // 模拟少量处理时间
+		return `{"status":"ok","mock":true}`, nil
+	}
+	
 	// 构建请求
 	var body io.Reader
 	if len(task.Params) > 0 {

@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jonnyjiang/decentralized-task-scheduler/internal/model"
 	"github.com/jonnyjiang/decentralized-task-scheduler/pkg/logger"
 )
 
@@ -21,6 +22,7 @@ type TaskLoader struct {
 	cancel           context.CancelFunc
 	wg               sync.WaitGroup
 	lastLoadTime     time.Time      // 上次加载时间
+	loadedTasks      map[string]bool // 已加载到时间轮的任务ID集合（防止重复加载）
 	mu               sync.Mutex
 }
 
@@ -45,6 +47,7 @@ func NewTaskLoader(
 		ctx:             ctx,
 		cancel:          cancel,
 		lastLoadTime:    time.Now(),
+		loadedTasks:     make(map[string]bool, 10000), // 初始化已加载任务集合
 	}
 }
 
@@ -91,9 +94,6 @@ func (tl *TaskLoader) loadLoop() {
 
 // loadTasks 加载任务到时间轮
 func (tl *TaskLoader) loadTasks() {
-	tl.mu.Lock()
-	defer tl.mu.Unlock()
-
 	startTime := time.Now()
 	now := time.Now()
 	endTime := now.Add(tl.loadWindow)
@@ -124,18 +124,35 @@ func (tl *TaskLoader) loadTasks() {
 
 	// 限制批次大小，避免一次加载过多任务到内存
 	maxLoadSize := tl.batchSize
-	if len(allTasks) > maxLoadSize {
-		logger.Sugar.Warnw("Too many tasks due, loading in batches",
-			"total_due", len(allTasks),
+	
+	// 【修复】先过滤掉已经加载过的任务，避免重复处理
+	tl.mu.Lock()
+	var unloadedTasks []*model.Task
+	for _, task := range allTasks {
+		if !tl.loadedTasks[task.ID] {
+			unloadedTasks = append(unloadedTasks, task)
+			if len(unloadedTasks) >= maxLoadSize {
+				break // 达到批次上限，避免一次处理过多
+			}
+		}
+	}
+	tl.mu.Unlock()
+	
+	if len(unloadedTasks) > 0 {
+		logger.Sugar.Infow("Loading new tasks to time wheel",
+			"total_active_tasks", len(allTasks),
+			"unloaded_tasks", len(unloadedTasks),
 			"batch_size", maxLoadSize,
 		)
-		allTasks = allTasks[:maxLoadSize]
 	}
-
-	tasks := allTasks
+	
+	tasks := unloadedTasks
 
 	// 过滤出时间窗口内的任务
 	runningFilteredCount := 0
+	var taskIDsToMark []string // 批量标记已加载的任务ID
+	var taskIDsSkipped []string // 记录被跳过的任务ID（用于调试）
+	
 	for _, task := range tasks {
 		if task.NextRunAt == nil {
 			continue
@@ -164,7 +181,21 @@ func (tl *TaskLoader) loadTasks() {
 			addedCount++
 		} else {
 			skippedCount++
+			taskIDsSkipped = append(taskIDsSkipped, task.ID)
 		}
+		
+		// 【关键修复】无论AddTask成功与否，都标记为已加载
+		// 这样可以避免重复尝试加载已失败的任务
+		taskIDsToMark = append(taskIDsToMark, task.ID)
+	}
+	
+	// 【修复】批量标记已加载的任务，避免循环中频繁加锁
+	if len(taskIDsToMark) > 0 {
+		tl.mu.Lock()
+		for _, taskID := range taskIDsToMark {
+			tl.loadedTasks[taskID] = true
+		}
+		tl.mu.Unlock()
 	}
 
 	tl.lastLoadTime = time.Now()
@@ -178,11 +209,25 @@ func (tl *TaskLoader) loadTasks() {
 		"duration_ms", duration.Milliseconds(),
 		"tasks_in_wheel", tl.timeWheel.Size(),
 	)
+	
+	// 如果有任务被skip，记录一些样本用于调试
+	if len(taskIDsSkipped) > 0 && len(taskIDsSkipped) <= 5 {
+		logger.Sugar.Warnw("Some tasks were skipped by time wheel",
+			"skipped_task_ids", taskIDsSkipped,
+		)
+	}
+}
+
+// RemoveLoadedTask 从已加载任务集合中移除任务
+// 当任务执行完成后调用，允许该任务在下次调度时重新加载
+func (tl *TaskLoader) RemoveLoadedTask(taskID string) {
+	tl.mu.Lock()
+	delete(tl.loadedTasks, taskID)
+	tl.mu.Unlock()
 }
 
 // GetMetrics 获取加载器指标
 func (tl *TaskLoader) GetMetrics() TaskLoaderMetrics {
-	tl.mu.Lock()
 	defer tl.mu.Unlock()
 
 	return TaskLoaderMetrics{

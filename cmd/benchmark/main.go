@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jonnyjiang/decentralized-task-scheduler/internal/config"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/model"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/repository"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
 )
 
 // Phase 4.1: 千万级任务创建性能测试

@@ -25,7 +25,7 @@ type TimeWheel struct {
 func NewTimeWheel(slotDuration time.Duration, numSlots int) *TimeWheel {
 	tw := &TimeWheel{
 		slots:        make([][]*model.Task, numSlots),
-		currentSlot:  0,
+		currentSlot:  0, // 从槽位0开始
 		slotDuration: slotDuration,
 		numSlots:     numSlots,
 		taskIndex:    make(map[string]int),
@@ -93,19 +93,19 @@ func (tw *TimeWheel) AddTask(task *model.Task) bool {
 }
 
 // GetTasksToExecute 获取当前时刻应该执行的任务
-// 【关键修复】先tick移动指针，再取当前槽位任务，确保同步
+// 【关键修复】先取当前槽位任务，再tick移动指针，确保同步
 func (tw *TimeWheel) GetTasksToExecute() []*model.Task {
 	tw.mu.Lock()
 	defer tw.mu.Unlock()
 
-	// 先tick移动到下一个槽位
-	tw.currentSlot = (tw.currentSlot + 1) % tw.numSlots
-
-	// 然后取当前槽位的任务
+	// 先取当前槽位的任务
 	tasks := tw.slots[tw.currentSlot]
 	
 	// 清空当前槽位
 	tw.slots[tw.currentSlot] = make([]*model.Task, 0, 100)
+	
+	// 然后tick移动到下一个槽位
+	tw.currentSlot = (tw.currentSlot + 1) % tw.numSlots
 	
 	// 【重要】不立即删除taskIndex，让任务保持在索引中
 	// 这样可以防止任务在执行期间被重复添加到时间轮
