@@ -25,7 +25,7 @@ BLUE=\033[0;34m
 NC=\033[0m # No Color
 
 .PHONY: all
-all: clean fmt lint test build
+all: build run
 
 ##@ 依赖管理
 
@@ -35,12 +35,6 @@ deps: ## 安装 Go 依赖
 	@go mod download
 	@go mod tidy
 	@echo "$(GREEN)✓ Dependencies installed$(NC)"
-
-.PHONY: deps-frontend
-deps-frontend: ## 安装前端依赖
-	@echo "$(BLUE)📦 Installing frontend dependencies...$(NC)"
-	@cd $(WEB_DIR) && npm install
-	@echo "$(GREEN)✓ Frontend dependencies installed$(NC)"
 
 ##@ 开发
 
@@ -54,14 +48,9 @@ run: ## 运行应用
 	@echo "$(BLUE)🚀 Running $(APP_NAME)...$(NC)"
 	@go run $(LDFLAGS) ./cmd/scheduler
 
-.PHONY: run-frontend
-run-frontend: ## 运行前端开发服务器
-	@echo "$(BLUE)🚀 Running frontend dev server...$(NC)"
-	@cd $(WEB_DIR) && npm run dev
-
 .PHONY: start
-start: ## 一键启动前后端服务（Windows使用start.bat，Linux/Mac使用start.sh）
-	@echo "$(BLUE)🚀 Starting all services...$(NC)"
+start: ## 一键启动服务（Windows使用start.bat，Linux/Mac使用start.sh）
+	@echo "$(BLUE)🚀 Starting service...$(NC)"
 ifeq ($(OS),Windows_NT)
 	@cmd /c start.bat
 else
@@ -69,12 +58,12 @@ else
 endif
 
 .PHONY: stop
-stop: ## 停止所有服务（仅Windows）
-	@echo "$(BLUE)🛑 Stopping all services...$(NC)"
+stop: ## 停止服务（仅Windows）
+	@echo "$(BLUE)🛑 Stopping service...$(NC)"
 ifeq ($(OS),Windows_NT)
 	@cmd /c stop.bat
 else
-	@echo "$(YELLOW)⚠ On Linux/Mac, press Ctrl+C in start.sh terminal to stop$(NC)"
+	@echo "$(YELLOW)⚠ On Linux/Mac, press Ctrl+C to stop$(NC)"
 endif
 
 ##@ 代码质量
@@ -106,32 +95,6 @@ test: ## 运行所有测试
 	@go test -v -race -coverprofile=coverage.out $(GOPACKAGES)
 	@echo "$(GREEN)✓ Tests passed$(NC)"
 
-.PHONY: test-coverage
-test-coverage: test ## 生成测试覆盖率报告
-	@echo "$(BLUE)📊 Generating coverage report...$(NC)"
-	@go tool cover -html=coverage.out -o coverage.html
-	@echo "$(GREEN)✓ Coverage report generated: coverage.html$(NC)"
-
-.PHONY: test-unit
-test-unit: ## 运行单元测试
-	@echo "$(BLUE)🧪 Running unit tests...$(NC)"
-	@go test -v -short -race $(GOPACKAGES)
-
-.PHONY: test-integration
-test-integration: ## 运行集成测试
-	@echo "$(BLUE)🧪 Running integration tests...$(NC)"
-	@go test -v -run Integration $(GOPACKAGES)
-
-.PHONY: bench
-bench: ## 运行性能测试
-	@echo "$(BLUE)📊 Running benchmarks...$(NC)"
-	@go test -bench=. -benchmem -run=^$ $(GOPACKAGES)
-
-.PHONY: test-frontend
-test-frontend: ## 运行前端测试
-	@echo "$(BLUE)🧪 Running frontend tests...$(NC)"
-	@cd $(WEB_DIR) && npm run test
-
 ##@ 构建
 
 .PHONY: build
@@ -140,38 +103,6 @@ build: ## 构建应用
 	@mkdir -p $(BUILD_DIR)
 	@go build $(BUILD_FLAGS) $(LDFLAGS) -o $(BUILD_DIR)/$(APP_NAME) ./cmd/scheduler
 	@echo "$(GREEN)✓ Build complete: $(BUILD_DIR)/$(APP_NAME)$(NC)"
-
-.PHONY: build-linux
-build-linux: ## 构建 Linux 版本
-	@echo "$(BLUE)🔨 Building for Linux...$(NC)"
-	@mkdir -p $(DIST_DIR)
-	@GOOS=linux GOARCH=amd64 go build $(BUILD_FLAGS) $(LDFLAGS) -o $(DIST_DIR)/$(APP_NAME)-linux-amd64 ./cmd/scheduler
-	@echo "$(GREEN)✓ Linux build complete$(NC)"
-
-.PHONY: build-darwin
-build-darwin: ## 构建 macOS 版本
-	@echo "$(BLUE)🔨 Building for macOS...$(NC)"
-	@mkdir -p $(DIST_DIR)
-	@GOOS=darwin GOARCH=amd64 go build $(BUILD_FLAGS) $(LDFLAGS) -o $(DIST_DIR)/$(APP_NAME)-darwin-amd64 ./cmd/scheduler
-	@GOOS=darwin GOARCH=arm64 go build $(BUILD_FLAGS) $(LDFLAGS) -o $(DIST_DIR)/$(APP_NAME)-darwin-arm64 ./cmd/scheduler
-	@echo "$(GREEN)✓ macOS build complete$(NC)"
-
-.PHONY: build-windows
-build-windows: ## 构建 Windows 版本
-	@echo "$(BLUE)🔨 Building for Windows...$(NC)"
-	@mkdir -p $(DIST_DIR)
-	@GOOS=windows GOARCH=amd64 go build $(BUILD_FLAGS) $(LDFLAGS) -o $(DIST_DIR)/$(APP_NAME)-windows-amd64.exe ./cmd/scheduler
-	@echo "$(GREEN)✓ Windows build complete$(NC)"
-
-.PHONY: build-all
-build-all: build-linux build-darwin build-windows ## 构建所有平台版本
-	@echo "$(GREEN)✓ All platforms built$(NC)"
-
-.PHONY: build-frontend
-build-frontend: ## 构建前端
-	@echo "$(BLUE)🔨 Building frontend...$(NC)"
-	@cd $(WEB_DIR) && npm run build
-	@echo "$(GREEN)✓ Frontend build complete$(NC)"
 
 ##@ Docker
 
@@ -200,7 +131,6 @@ clean: ## 清理构建产物
 clean-all: clean ## 深度清理（包括依赖）
 	@echo "$(BLUE)🧹 Deep cleaning...$(NC)"
 	@rm -rf vendor/
-	@cd $(WEB_DIR) && rm -rf node_modules/ dist/
 	@echo "$(GREEN)✓ Deep cleaned$(NC)"
 
 ##@ 工具

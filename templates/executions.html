@@ -27,12 +27,17 @@
                     <el-table :data="executions" v-loading="loading" stripe>
                         <el-table-column prop="taskName" label="任务名称" />
                         <el-table-column prop="status" label="状态" width="100">
-                            <template #default="{ row }">
-                                <el-tag :type="row.status==='success'?'success':'danger'">{{row.status==='success'?'成功':'失败'}}</el-tag>
+                            <template #default="scope">
+                                <el-tag :type="scope.row.status==='success'?'success':'danger'">
+                                    <span v-if="scope.row.status==='success'">成功</span>
+                                    <span v-else>失败</span>
+                                </el-tag>
                             </template>
                         </el-table-column>
                         <el-table-column prop="startedAt" label="开始时间" width="180">
-                            <template #default="{ row }">{{formatTime(row.startedAt)}}</template>
+                            <template #default="scope">
+                                <span v-text="formatTime(scope.row.startedAt)"></span>
+                            </template>
                         </el-table-column>
                         <el-table-column prop="duration" label="耗时(ms)" width="120" />
                     </el-table>
