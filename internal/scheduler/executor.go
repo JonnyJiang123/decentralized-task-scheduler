@@ -45,14 +45,14 @@ type ExecuteResult struct {
 // Execute 执行任务
 func (e *TaskExecutor) Execute(ctx context.Context, task *model.Task) *ExecuteResult {
 	startTime := time.Now()
-	execution := &model.Execution{
-		TaskID:    task.ID,
-		TaskName:  task.Name,
-		WorkerID:  e.workerID,
-		StartTime: startTime.UnixMilli(),
-		Success:   false,
-		IsTimeout: false,
-	}
+	// 【Phase 1.1优化】使用对象池减少GC压力
+	execution := model.AcquireExecution()
+	execution.TaskID = task.ID
+	execution.TaskName = task.Name
+	execution.WorkerID = e.workerID
+	execution.StartTime = startTime.UnixMilli()
+	execution.Success = false
+	execution.IsTimeout = false
 
 	// 带重试的执行
 	var lastErr error

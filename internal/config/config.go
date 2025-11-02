@@ -41,6 +41,21 @@ type SchedulerConfig struct {
 	ScanInterval        time.Duration `mapstructure:"scan_interval"`        // 扫描间隔
 	HeartbeatInterval   time.Duration `mapstructure:"heartbeat_interval"`   // 心跳间隔
 	ExecutionBufferSize int           `mapstructure:"execution_buffer_size"` // 执行结果缓冲区大小
+	
+	// 时间轮优化配置
+	TimeWheelTickInterval time.Duration `mapstructure:"time_wheel_tick_interval"` // 时间轮tick间隔（默认50ms）
+	TimeWheelSlots        int           `mapstructure:"time_wheel_slots"`         // 时间轮槽位数（默认2048）
+	
+	// Goroutine池配置
+	WorkerPoolSize      int `mapstructure:"worker_pool_size"`       // Worker池大小（0=auto，默认CPU核心数*2）
+	WorkerQueueSize     int `mapstructure:"worker_queue_size"`      // Worker任务队列大小（默认10000）
+	
+	// 背压机制配置
+	EnableBackpressure  bool `mapstructure:"enable_backpressure"`   // 是否启用背压（默认true）
+	BackpressureLimit   int  `mapstructure:"backpressure_limit"`    // 背压阈值（默认MaxConcurrentTasks*0.9）
+	
+	// 对象池配置
+	EnableObjectPool    bool `mapstructure:"enable_object_pool"`     // 是否启用对象池（默认true）
 }
 
 // LogConfig 日志配置
@@ -74,6 +89,21 @@ func DefaultConfig() *Config {
 			ScanInterval:        10 * time.Millisecond,
 			HeartbeatInterval:   5 * time.Second,
 			ExecutionBufferSize: 1000,
+			
+			// 时间轮优化配置（默认值）
+			TimeWheelTickInterval: 50 * time.Millisecond, // 50ms tick精度
+			TimeWheelSlots:        2048,                   // 2048槽位 = 102.4秒
+			
+			// Goroutine池配置（默认值）
+			WorkerPoolSize:      0,     // 0表示自动（CPU核心数*2）
+			WorkerQueueSize:     10000, // 1万任务队列
+			
+			// 背压机制（默认值）
+			EnableBackpressure:  true,
+			BackpressureLimit:   900,   // MaxConcurrentTasks的90%
+			
+			// 对象池（默认启用）
+			EnableObjectPool:    true,
 		},
 		Log: LogConfig{
 			Level:      "info",

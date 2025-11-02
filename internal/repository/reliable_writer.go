@@ -207,10 +207,19 @@ func (w *ReliableExecutionWriter) flushBatch(batch []*model.Execution) {
 			zap.Int("batch_size", len(batch)),
 			zap.Duration("duration", duration),
 		)
+		// 失败也要释放对象，防止内存泄漏
+		for _, exec := range batch {
+			model.ReleaseExecution(exec)
+		}
 		return
 	}
 
 	w.totalFlushed.Add(int64(len(batch)))
+	
+	// 【Phase 1.1优化】成功写入数据库后，归还对象到对象池
+	for _, exec := range batch {
+		model.ReleaseExecution(exec)
+	}
 	
 	// 成功写入数据库后，清理WAL（异步）
 	go w.truncateWAL()

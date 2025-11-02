@@ -16,26 +16,42 @@
               共 {{ store.pagination.total }} 个任务
             </el-tag>
           </div>
-          <div style="display: flex; gap: 12px; align-items: center">
+          <div style="display: flex; gap: 16px; align-items: center">
             <el-input 
               v-model="searchKeyword" 
               placeholder="搜索任务名称..."
               clearable
               :prefix-icon="Search"
-              style="width: 220px"
+              size="large"
+              style="width: 260px"
               @clear="handleSearch"
               @keyup.enter="handleSearch"
             />
-            <el-button :icon="Search" @click="handleSearch">搜索</el-button>
+            <el-button 
+              :icon="Search" 
+              @click="handleSearch"
+              size="large"
+              style="border-radius: 8px; font-size: 15px; padding: 12px 24px"
+            >
+              搜索
+            </el-button>
             <el-button 
               type="danger" 
               :icon="Delete" 
               @click="handleBatchDelete"
               :disabled="selectedRows.length === 0"
+              size="large"
+              style="border-radius: 8px; font-size: 15px; padding: 12px 24px"
             >
               批量删除 ({{ selectedRows.length }})
             </el-button>
-            <el-button type="primary" :icon="Plus" @click="showCreate = true">
+            <el-button 
+              type="primary" 
+              :icon="Plus" 
+              @click="showCreate = true"
+              size="large"
+              style="border-radius: 8px; font-size: 15px; padding: 12px 24px"
+            >
               新建任务
             </el-button>
           </div>
@@ -97,38 +113,55 @@
           </template>
         </el-table-column>
         
-        <el-table-column label="操作" width="340" fixed="right">
+        <el-table-column label="操作" width="400" fixed="right">
           <template #default="{ row }">
-            <el-button-group>
-              <el-button size="small" :icon="View" @click="goDetail(row.id)">详情</el-button>
-              <el-button size="small" :icon="List" @click="goHistory(row.id)">历史</el-button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <el-button 
+                size="default" 
+                :icon="View" 
+                @click="goDetail(row.id)"
+                style="border-radius: 6px; font-size: 14px"
+              >
+                详情
+              </el-button>
+              <el-button 
+                size="default" 
+                :icon="List" 
+                @click="goHistory(row.id)"
+                style="border-radius: 6px; font-size: 14px"
+              >
+                历史
+              </el-button>
               <el-button 
                 v-if="row.status === 'active'" 
-                size="small" 
+                size="default" 
                 type="warning" 
                 :icon="VideoPause"
                 @click="handlePause(row.id)"
+                style="border-radius: 6px; font-size: 14px"
               >
                 暂停
               </el-button>
               <el-button 
                 v-else-if="row.status === 'paused'" 
-                size="small" 
+                size="default" 
                 type="success" 
                 :icon="VideoPlay"
                 @click="handleResume(row.id)"
+                style="border-radius: 6px; font-size: 14px"
               >
                 恢复
               </el-button>
               <el-button 
-                size="small" 
+                size="default" 
                 type="danger" 
                 :icon="Delete"
                 @click="handleDelete(row.id)"
+                style="border-radius: 6px; font-size: 14px"
               >
                 删除
               </el-button>
-            </el-button-group>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -405,13 +438,28 @@ async function handleDelete(id: string) {
 }
 
 :deep(.el-button) {
-  font-size: 14px;
-  padding: 8px 15px;
+  font-size: 15px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+:deep(.el-button:hover) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 :deep(.el-button--small) {
-  padding: 5px 12px;
-  font-size: 13px;
+  padding: 6px 14px;
+  font-size: 14px;
+  border-radius: 6px;
+}
+
+:deep(.el-button--large) {
+  padding: 12px 24px;
+  font-size: 16px;
+  border-radius: 8px;
 }
 
 :deep(.el-input__inner) {

@@ -3,7 +3,9 @@ package scheduler
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -50,6 +52,11 @@ type Scheduler struct {
 	cancel         context.CancelFunc
 	wg             sync.WaitGroup
 	useTimeWheel   bool             // 是否使用时间轮（兼容模式）
+	
+	// 性能优化字段
+	workerPool     chan struct{}    // Worker池（控制并发数）
+	activeWorkers  int64            // 当前活跃worker数（原子操作）
+	rejectedCount  int64            // 背压拒绝计数
 }
 
 // NewScheduler 创建调度器
@@ -66,21 +73,45 @@ func NewScheduler(
 		workerID = uuid.New().String()[:8]
 	}
 
+	// 确定通道缓冲大小
+	queueSize := cfg.WorkerQueueSize
+	if queueSize <= 0 {
+		queueSize = 10000
+	}
+
+	// 确定Worker池大小
+	workerPoolSize := cfg.WorkerPoolSize
+	if workerPoolSize <= 0 {
+		// 自动检测：CPU核心数 * 2
+		workerPoolSize = runtime.NumCPU() * 2
+	}
+
 	s := &Scheduler{
 		cfg:           cfg,
 		taskRepo:      taskRepo,
 		executionRepo: executionRepo,
 		executor:      NewTaskExecutor(workerID, 30*time.Second),
-		taskNotifyCh:  make(chan string, 10000), // 缓冲10000个任务通知（优化）
+		taskNotifyCh:  make(chan string, queueSize),
 		runningTasks:  make(map[string]context.CancelFunc),
 		workerID:      workerID,
 		ctx:           ctx,
 		cancel:        cancel,
 		useTimeWheel:  true, // 默认启用时间轮
+		workerPool:    make(chan struct{}, workerPoolSize),
+		activeWorkers: 0,
+		rejectedCount: 0,
 	}
 
-	// 初始化时间轮（3600槽 = 1小时，每槽1秒）
-	s.timeWheel = NewTimeWheel(1*time.Second, 3600)
+	// 初始化时间轮（使用配置的tick间隔和槽位数）
+	tickInterval := cfg.TimeWheelTickInterval
+	if tickInterval <= 0 {
+		tickInterval = 50 * time.Millisecond
+	}
+	slots := cfg.TimeWheelSlots
+	if slots <= 0 {
+		slots = 2048
+	}
+	s.timeWheel = NewTimeWheel(tickInterval, slots)
 
 	// 初始化任务加载器
 	s.taskLoader = NewTaskLoader(
@@ -412,6 +443,24 @@ func (s *Scheduler) scanAndExecuteTasks() {
 
 // executeTask 执行任务
 func (s *Scheduler) executeTask(task *model.Task) {
+	// 【背压检测】检查是否超过限制
+	if s.shouldApplyBackpressure() {
+		atomic.AddInt64(&s.rejectedCount, 1)
+		logger.Sugar.Warnw("Task rejected due to backpressure",
+			"task_id", task.ID,
+			"active_workers", atomic.LoadInt64(&s.activeWorkers),
+			"backpressure_limit", s.cfg.BackpressureLimit,
+		)
+		
+		// 重新加入时间轮（延迟1秒重试）
+		nextRun := time.Now().Add(1 * time.Second)
+		task.NextRunAt = &nextRun
+		if !s.timeWheel.AddTask(task) {
+			s.recordSchedulingFailure(task, "Backpressure rejection and re-schedule failed")
+		}
+		return
+	}
+	
 	// 【防重复执行】检查任务是否已在执行中
 	s.runningMu.Lock()
 	if _, isRunning := s.runningTasks[task.ID]; isRunning {
@@ -430,8 +479,17 @@ func (s *Scheduler) executeTask(task *model.Task) {
 
 	s.wg.Add(1)
 	go func() {
-		defer s.wg.Done()
+		// 【Worker池控制】获取worker槽位
+		s.workerPool <- struct{}{}
+		atomic.AddInt64(&s.activeWorkers, 1)
+		
 		defer func() {
+			// 释放worker槽位
+			<-s.workerPool
+			atomic.AddInt64(&s.activeWorkers, -1)
+			
+			s.wg.Done()
+			
 			// 清理runningTasks
 			s.runningMu.Lock()
 			delete(s.runningTasks, task.ID)
@@ -625,4 +683,31 @@ func (s *Scheduler) GetWorkerID() string {
 // GetRunningTasksCount 获取正在运行的任务数量（导出方法）
 func (s *Scheduler) GetRunningTasksCount() int {
 	return s.getRunningTasksCount()
+}
+
+// shouldApplyBackpressure 检查是否应该启用背压
+func (s *Scheduler) shouldApplyBackpressure() bool {
+	if !s.cfg.EnableBackpressure {
+		return false
+	}
+	
+	activeCount := atomic.LoadInt64(&s.activeWorkers)
+	limit := int64(s.cfg.BackpressureLimit)
+	
+	if limit <= 0 {
+		// 默认使用MaxConcurrentTasks的90%
+		limit = int64(float64(s.cfg.MaxConcurrentTasks) * 0.9)
+	}
+	
+	return activeCount >= limit
+}
+
+// GetRejectedCount 获取背压拒绝计数
+func (s *Scheduler) GetRejectedCount() int64 {
+	return atomic.LoadInt64(&s.rejectedCount)
+}
+
+// GetActiveWorkers 获取当前活跃worker数
+func (s *Scheduler) GetActiveWorkers() int64 {
+	return atomic.LoadInt64(&s.activeWorkers)
 }
