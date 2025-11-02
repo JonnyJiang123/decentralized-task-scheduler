@@ -26,10 +26,30 @@ func NewRouter(taskRepo repository.TaskRepository, execRepo repository.Execution
 
 // Setup 配置路由
 func (r *Router) Setup(engine *gin.Engine) {
+	// 加载HTML模板
+	engine.LoadHTMLGlob("templates/*.html")
+	
+	// 静态文件服务
+	engine.Static("/static", "./static")
+	
 	// 全局中间件
 	engine.Use(middleware.Recovery())
 	engine.Use(middleware.Logger())
 	engine.Use(middleware.CORS())
+
+	// 页面路由
+	engine.GET("/", func(c *gin.Context) {
+		c.Redirect(302, "/tasks")
+	})
+	engine.GET("/tasks", func(c *gin.Context) {
+		c.HTML(200, "tasks.html", gin.H{})
+	})
+	engine.GET("/executions", func(c *gin.Context) {
+		c.HTML(200, "executions.html", gin.H{})
+	})
+	engine.GET("/metrics", func(c *gin.Context) {
+		c.HTML(200, "metrics.html", gin.H{})
+	})
 
 	// API 路由组
 	api := engine.Group("/api")
@@ -71,13 +91,4 @@ func (r *Router) Setup(engine *gin.Engine) {
 			executions.POST("/cleanup", r.executionHandler.DeleteOldExecutions) // 清理旧记录
 		}
 	}
-
-	// 静态文件服务（前端页面）
-	engine.Static("/assets", "./web/dist/assets")
-	engine.StaticFile("/favicon.ico", "./web/dist/favicon.ico")
-	
-	// SPA fallback - 所有非 API 路由都返回 index.html
-	engine.NoRoute(func(c *gin.Context) {
-		c.File("./web/dist/index.html")
-	})
 }

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统监控 - 任务调度系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        #app { height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <el-container style="height: 100vh">
+            <el-header style="background: #001529; color: white; display: flex; align-items: center; padding: 0 30px; height: 60px">
+                <h1 style="margin: 0; font-size: 20px">任务调度系统</h1>
+                <el-menu default-active="/metrics" mode="horizontal" background-color="#001529" text-color="rgba(255,255,255,0.85)" active-text-color="#1890ff" style="margin-left: auto; border: none">
+                    <el-menu-item index="/tasks" @click="navigateTo('/tasks')">任务管理</el-menu-item>
+                    <el-menu-item index="/executions" @click="navigateTo('/executions')">执行记录</el-menu-item>
+                    <el-menu-item index="/metrics" @click="navigateTo('/metrics')">系统监控</el-menu-item>
+                </el-menu>
+            </el-header>
+            <el-main style="background: #f0f2f5; padding: 24px">
+                <el-row :gutter="20">
+                    <el-col :span="6">
+                        <el-card shadow="hover">
+                            <el-statistic title="总任务数" :value="metrics.totalTasks" />
+                        </el-card>
+                    </el-col>
+                    <el-col :span="6">
+                        <el-card shadow="hover">
+                            <el-statistic title="活跃任务" :value="metrics.activeTasks" />
+                        </el-card>
+                    </el-col>
+                    <el-col :span="6">
+                        <el-card shadow="hover">
+                            <el-statistic title="今日执行" :value="metrics.todayExecutions" />
+                        </el-card>
+                    </el-col>
+                    <el-col :span="6">
+                        <el-card shadow="hover">
+                            <el-statistic title="成功率" :value="metrics.successRate" suffix="%" />
+                        </el-card>
+                    </el-col>
+                </el-row>
+            </el-main>
+        </el-container>
+    </div>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <script>
+        const { createApp } = Vue;
+        const app = createApp({
+            data() {
+                return { metrics: { totalTasks: 0, activeTasks: 0, todayExecutions: 0, successRate: 0 } };
+            },
+            mounted() {
+                this.loadMetrics();
+                setInterval(() => this.loadMetrics(), 5000);
+            },
+            methods: {
+                navigateTo(path) { window.location.href = path; },
+                async loadMetrics() {
+                    try {
+                        const res = await axios.get('/api/metrics');
+                        this.metrics = res.data || this.metrics;
+                    } catch (error) {
+                        console.error('加载指标失败', error);
+                    }
+                }
+            }
+        });
+        for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+            app.component(key, component);
+        }
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>

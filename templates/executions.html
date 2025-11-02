@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>执行记录 - 任务调度系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        #app { height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <el-container style="height: 100vh">
+            <el-header style="background: #001529; color: white; display: flex; align-items: center; padding: 0 30px; height: 60px">
+                <h1 style="margin: 0; font-size: 20px">任务调度系统</h1>
+                <el-menu default-active="/executions" mode="horizontal" background-color="#001529" text-color="rgba(255,255,255,0.85)" active-text-color="#1890ff" style="margin-left: auto; border: none">
+                    <el-menu-item index="/tasks" @click="navigateTo('/tasks')">任务管理</el-menu-item>
+                    <el-menu-item index="/executions" @click="navigateTo('/executions')">执行记录</el-menu-item>
+                    <el-menu-item index="/metrics" @click="navigateTo('/metrics')">系统监控</el-menu-item>
+                </el-menu>
+            </el-header>
+            <el-main style="background: #f0f2f5; padding: 24px">
+                <el-card shadow="never">
+                    <template #header><h2 style="margin: 0">执行记录</h2></template>
+                    <el-table :data="executions" v-loading="loading" stripe>
+                        <el-table-column prop="taskName" label="任务名称" />
+                        <el-table-column prop="status" label="状态" width="100">
+                            <template #default="{ row }">
+                                <el-tag :type="row.status==='success'?'success':'danger'">{{row.status==='success'?'成功':'失败'}}</el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="startedAt" label="开始时间" width="180">
+                            <template #default="{ row }">{{formatTime(row.startedAt)}}</template>
+                        </el-table-column>
+                        <el-table-column prop="duration" label="耗时(ms)" width="120" />
+                    </el-table>
+                </el-card>
+            </el-main>
+        </el-container>
+    </div>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <script>
+        const { createApp } = Vue;
+        const app = createApp({
+            data() {
+                return { executions: [], loading: false };
+            },
+            mounted() {
+                this.loadExecutions();
+            },
+            methods: {
+                navigateTo(path) { window.location.href = path; },
+                async loadExecutions() {
+                    this.loading = true;
+                    try {
+                        const res = await axios.get('/api/executions');
+                        this.executions = res.data.data || [];
+                    } catch (error) {
+                        ElementPlus.ElMessage.error('加载失败');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                formatTime(time) {
+                    return time ? new Date(time).toLocaleString('zh-CN') : '-';
+                }
+            }
+        });
+        for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+            app.component(key, component);
+        }
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>

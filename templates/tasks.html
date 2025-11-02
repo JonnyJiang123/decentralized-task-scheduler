@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务管理 - 任务调度系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif; }
+        #app { height: 100vh; }
+        .el-menu--horizontal .el-menu-item:hover { background-color: rgba(255, 255, 255, 0.08) !important; }
+        .el-menu--horizontal .el-menu-item.is-active { border-bottom: 2px solid #1890ff !important; background-color: rgba(24, 144, 255, 0.1) !important; }
+        .el-menu--horizontal .el-menu-item { border-bottom: 2px solid transparent; transition: all 0.3s ease; }
+        .task-card { border-radius: 4px; border: 1px solid #e8e8e8; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+        .header-title { display: flex; align-items: center; flex: 1; min-width: 300px; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <el-container style="height: 100vh">
+            <el-header style="background: #001529; color: white; display: flex; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1); padding: 0 30px; height: 60px">
+                <div style="display: flex; align-items: center; gap: 12px">
+                    <el-icon :size="28" style="color: #1890ff"><DataBoard /></el-icon>
+                    <h1 style="margin: 0; font-size: 20px; font-weight: 600; color: white">任务调度系统</h1>
+                    <el-tag type="success" effect="plain" size="small" style="margin-left: 8px">v1.0.0</el-tag>
+                </div>
+                <el-menu default-active="/tasks" mode="horizontal" background-color="#001529" text-color="rgba(255,255,255,0.85)" active-text-color="#1890ff" style="margin-left: auto; flex: none; border: none">
+                    <el-menu-item index="/tasks" @click="navigateTo('/tasks')"><el-icon><Document /></el-icon><span style="margin-left: 6px">任务管理</span></el-menu-item>
+                    <el-menu-item index="/executions" @click="navigateTo('/executions')"><el-icon><List /></el-icon><span style="margin-left: 6px">执行记录</span></el-menu-item>
+                    <el-menu-item index="/metrics" @click="navigateTo('/metrics')"><el-icon><Monitor /></el-icon><span style="margin-left: 6px">系统监控</span></el-menu-item>
+                </el-menu>
+            </el-header>
+            <el-main style="background: #f0f2f5; padding: 24px">
+                <el-card class="task-card" shadow="never">
+                    <template #header>
+                        <div class="card-header">
+                            <div class="header-title">
+                                <el-icon :size="20" color="#1890ff"><Document /></el-icon>
+                                <h2 style="margin: 0 0 0 10px; font-size: 16px; font-weight: 600; color: #333">任务列表</h2>
+                                <el-tag type="info" effect="plain" style="margin-left: 12px">共 {{tasks.length}} 个任务</el-tag>
+                            </div>
+                            <div style="display: flex; gap: 16px; align-items: center">
+                                <el-input v-model="searchKeyword" placeholder="搜索任务..." clearable size="large" style="width: 260px" @clear="loadTasks" @keyup.enter="loadTasks" />
+                                <el-button type="primary" :icon="Plus" @click="showCreate = true" size="large">新建任务</el-button>
+                            </div>
+                        </div>
+                    </template>
+                    <el-table :data="tasks" v-loading="loading" stripe :header-cell-style="{background: '#fafafa', color: '#333', fontWeight: '600'}">
+                        <el-table-column prop="name" label="任务名称" min-width="200" />
+                        <el-table-column prop="type" label="类型" width="110">
+                            <template #default="{ row }">
+                                <el-tag :type="getTypeTagType(row.type)" effect="plain" size="small">{{formatType(row.type)}}</el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="status" label="状态" width="100">
+                            <template #default="{ row }">
+                                <el-tag :type="getStatusType(row.status)" effect="plain" size="small">{{formatStatus(row.status)}}</el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="nextRunAt" label="下次执行" width="180">
+                            <template #default="{ row }">
+                                <span v-if="row.nextRunAt">{{formatTime(row.nextRunAt)}}</span>
+                                <span v-else>-</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="操作" width="300" fixed="right">
+                            <template #default="{ row }">
+                                <div style="display: flex; gap: 8px">
+                                    <el-button v-if="row.status==='active'" size="small" type="warning" @click="pauseTask(row.id)">暂停</el-button>
+                                    <el-button v-else-if="row.status==='paused'" size="small" type="success" @click="resumeTask(row.id)">恢复</el-button>
+                                    <el-button size="small" type="danger" @click="deleteTask(row.id)">删除</el-button>
+                                </div>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </el-card>
+                <el-dialog v-model="showCreate" title="新建任务" width="600px">
+                    <el-form :model="form" label-width="100px">
+                        <el-form-item label="任务名称"><el-input v-model="form.name" /></el-form-item>
+                        <el-form-item label="URL"><el-input v-model="form.url" /></el-form-item>
+                        <el-form-item label="类型">
+                            <el-select v-model="form.type" style="width: 100%">
+                                <el-option label="一次性" value="once" />
+                                <el-option label="Cron" value="cron" />
+                                <el-option label="间隔" value="interval" />
+                            </el-select>
+                        </el-form-item>
+                        <el-form-item label="Cron表达式" v-if="form.type==='cron'"><el-input v-model="form.cronExpression" placeholder="*/5 * * * *" /></el-form-item>
+                        <el-form-item label="间隔(秒)" v-if="form.type==='interval'"><el-input-number v-model="form.intervalSeconds" :min="1" style="width: 100%" /></el-form-item>
+                        <el-form-item label="超时(ms)"><el-input-number v-model="form.timeout" :min="1000" style="width: 100%" /></el-form-item>
+                        <el-form-item label="重试次数"><el-input-number v-model="form.retryCount" :min="0" style="width: 100%" /></el-form-item>
+                    </el-form>
+                    <template #footer>
+                        <el-button @click="showCreate=false">取消</el-button>
+                        <el-button type="primary" @click="createTask">创建</el-button>
+                    </template>
+                </el-dialog>
+            </el-main>
+        </el-container>
+    </div>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <script>
+        const { createApp } = Vue;
+        const app = createApp({
+            data() {
+                return {
+                    tasks: [],
+                    loading: false,
+                    showCreate: false,
+                    searchKeyword: '',
+                    form: { name: '', url: '', type: 'once', cronExpression: '', intervalSeconds: 60, timeout: 10000, retryCount: 3 }
+                };
+            },
+            mounted() {
+                this.loadTasks();
+            },
+            methods: {
+                navigateTo(path) { window.location.href = path; },
+                async loadTasks() {
+                    this.loading = true;
+                    try {
+                        const res = await axios.get('/api/tasks');
+                        this.tasks = res.data.data || [];
+                    } catch (error) {
+                        ElementPlus.ElMessage.error('加载失败');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+                async createTask() {
+                    try {
+                        await axios.post('/api/tasks', this.form);
+                        ElementPlus.ElMessage.success('创建成功');
+                        this.showCreate = false;
+                        this.loadTasks();
+                    } catch (error) {
+                        ElementPlus.ElMessage.error('创建失败');
+                    }
+                },
+                async deleteTask(id) {
+                    try {
+                        await ElementPlus.ElMessageBox.confirm('确定删除？', '提示', { type: 'warning' });
+                        await axios.delete(`/api/tasks/${id}`);
+                        ElementPlus.ElMessage.success('删除成功');
+                        this.loadTasks();
+                    } catch (error) {
+                        if (error !== 'cancel') ElementPlus.ElMessage.error('删除失败');
+                    }
+                },
+                async pauseTask(id) {
+                    try {
+                        await axios.post(`/api/tasks/${id}/pause`);
+                        ElementPlus.ElMessage.success('已暂停');
+                        this.loadTasks();
+                    } catch (error) {
+                        ElementPlus.ElMessage.error('暂停失败');
+                    }
+                },
+                async resumeTask(id) {
+                    try {
+                        await axios.post(`/api/tasks/${id}/resume`);
+                        ElementPlus.ElMessage.success('已恢复');
+                        this.loadTasks();
+                    } catch (error) {
+                        ElementPlus.ElMessage.error('恢复失败');
+                    }
+                },
+                formatType(type) {
+                    const map = { 'once': '一次性', 'cron': 'Cron', 'interval': '间隔' };
+                    return map[type] || type;
+                },
+                formatStatus(status) {
+                    const map = { 'active': '运行中', 'paused': '已暂停', 'completed': '已完成' };
+                    return map[status] || status;
+                },
+                getStatusType(status) {
+                    const map = { 'active': 'success', 'paused': 'warning', 'completed': 'info' };
+                    return map[status] || '';
+                },
+                getTypeTagType(type) {
+                    const map = { 'once': '', 'cron': 'success', 'interval': 'warning' };
+                    return map[type] || 'info';
+                },
+                formatTime(time) {
+                    return time ? new Date(time).toLocaleString('zh-CN') : '-';
+                }
+            }
+        });
+        for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+            app.component(key, component);
+        }
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>
