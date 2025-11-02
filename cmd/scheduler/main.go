@@ -194,6 +194,12 @@ func main() {
 
 	// 配置路由（传入调度器实例和workerID）
 	router := api.NewRouter(taskRepo, execRepo, taskScheduler, cfg.Scheduler.WorkerID)
+	
+	// 如果启用集群模式，设置集群管理器
+	if *clusterMode && clusterMgr != nil {
+		router.SetClusterManager(clusterMgr, taskScheduler)
+	}
+	
 	router.Setup(engine)
 
 	// 如果启用集群模式，注册 Raft 路由

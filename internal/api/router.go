@@ -4,8 +4,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/api/handler"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/api/middleware"
+	"github.com/jonnyjiang/decentralized-task-scheduler/internal/cluster"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/repository"
 	"github.com/jonnyjiang/decentralized-task-scheduler/internal/scheduler"
+
 )
 
 // Router 路由配置
@@ -13,6 +15,7 @@ type Router struct {
 	taskHandler      *handler.TaskHandler
 	executionHandler *handler.ExecutionHandler
 	metricsHandler   *handler.MetricsHandler
+	clusterHandler   *handler.ClusterHandler
 }
 
 // NewRouter 创建路由实例
@@ -21,6 +24,14 @@ func NewRouter(taskRepo repository.TaskRepository, execRepo repository.Execution
 		taskHandler:      handler.NewTaskHandler(taskRepo, sched),
 		executionHandler: handler.NewExecutionHandler(execRepo, taskRepo),
 		metricsHandler:   handler.NewMetricsHandler(sched, execRepo, workerID),
+		clusterHandler:   nil, // 在 SetClusterManager 中设置
+	}
+}
+
+// SetClusterManager 设置集群管理器（可选）
+func (r *Router) SetClusterManager(cm *cluster.Manager, sched *scheduler.Scheduler) {
+	if cm != nil {
+		r.clusterHandler = handler.NewClusterHandler(cm, sched)
 	}
 }
 
@@ -50,6 +61,9 @@ func (r *Router) Setup(engine *gin.Engine) {
 	engine.GET("/metrics", func(c *gin.Context) {
 		c.HTML(200, "metrics.html", gin.H{})
 	})
+	engine.GET("/cluster", func(c *gin.Context) {
+		c.HTML(200, "cluster.html", gin.H{})
+	})
 
 	// API 路由组
 	api := engine.Group("/api")
@@ -64,6 +78,11 @@ func (r *Router) Setup(engine *gin.Engine) {
 
 		// 系统指标监控
 		api.GET("/metrics", r.metricsHandler.GetMetrics)
+		
+		// 集群监控（如果启用）
+		if r.clusterHandler != nil {
+			api.GET("/cluster/metrics", r.clusterHandler.GetClusterMetrics)
+		}
 
 		// 任务管理
 		tasks := api.Group("/tasks")
